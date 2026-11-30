@@ -117,6 +117,9 @@ filterwarnings = [
     "ignore:'cgi' is deprecated:DeprecationWarning",
     'ignore:.*use of fork\(\) may lead to deadlocks.*:DeprecationWarning',
     'ignore:.*Use timezone-aware objects to represent datetimes in UTC.*:DeprecationWarning',
+    # pytest-playwright 0.10.0 defines its fallback base_url fixture as an instance method,
+    # which pytest 9.2 deprecates. Remove once pytest-playwright fixes this upstream.
+    "ignore:Session-scoped fixtures defined as instance methods are deprecated:pytest.PytestRemovedIn10Warning",
 ]
 timeout = "60"
 
