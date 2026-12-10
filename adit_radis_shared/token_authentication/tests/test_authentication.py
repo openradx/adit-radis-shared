@@ -10,6 +10,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
 from adit_radis_shared.accounts.factories import UserFactory
@@ -28,7 +29,7 @@ def _authenticate(token_string: str):
         "/api/token-authentication/check-auth",
         HTTP_AUTHORIZATION=f"Token {token_string}",
     )
-    return RestTokenAuthentication().authenticate(request)
+    return RestTokenAuthentication().authenticate(Request(request))
 
 
 @pytest.mark.django_db
@@ -61,7 +62,7 @@ def test_wrong_protocol_is_rejected():
         HTTP_AUTHORIZATION=f"Bearer {token_string}",
     )
     with pytest.raises(AuthenticationFailed):
-        RestTokenAuthentication().authenticate(request)
+        RestTokenAuthentication().authenticate(Request(request))
 
 
 @pytest.mark.django_db
