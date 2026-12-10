@@ -23,10 +23,11 @@ class ActiveGroupView(LoginRequiredMixin, View):
         except ValueError:
             raise ValidationError("Invalid group ID")
 
-        request.user.active_group = request.user.groups.get(id=group_id)
+        group = request.user.groups.get(id=group_id)
+        request.user.active_group = group
         request.user.save()
 
         return trigger_toast(
             title="Active group changed",
-            text=f"Active group changed to {request.user.active_group.name}",
+            text=f"Active group changed to {group.name}",
         )
