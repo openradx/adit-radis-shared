@@ -102,6 +102,25 @@ def test_login_page_offers_oidc_login(client: Client, settings):
     assert provider_form_action(response.text) == login_view + "?process=login"
 
 
+@responses.activate
+@pytest.mark.django_db
+def test_provider_button_passes_the_csrf_check(settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    # Django's test client skips the CSRF check unless told otherwise; a browser does not.
+    client = Client(enforce_csrf_checks=True)
+    login_page = client.get(reverse("account_login")).text
+    action = provider_form_action(login_page)
+    token = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', login_page)
+    assert token
+
+    assert client.post(action).status_code == 403
+    response = client.post(action, {"csrfmiddlewaretoken": token.group(1)})
+
+    assert response.status_code == 302
+    assert response.headers["Location"].startswith(AUTHORIZATION_URL)
+
+
 @pytest.mark.django_db
 def test_login_page_without_identity_provider(client: Client, settings):
     settings.SOCIALACCOUNT_PROVIDERS = {}
