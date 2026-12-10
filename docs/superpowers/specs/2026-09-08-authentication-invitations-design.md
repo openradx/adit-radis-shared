@@ -54,13 +54,20 @@ admin's onboarding workflow; a second PR on top adds the OIDC login. [M3]
 - O2. The app knows nothing about LDAP or how the provider verifies people; whoever the
   provider authenticates gets an app account. [M2]
 - O3. An OIDC user is created active on the first login (the provider is the
-  activation), starts with no group, and triggers the same admin notification as an
-  invited sign up — exactly once, on the first login. [M2][M3]
+  activation), starts with no group, and triggers the admin notification of an
+  invited sign up — exactly once, on the first login. As the account is active
+  already, the mail asks only for a group. [M2][M3]
 - O4. CI never runs an identity provider: the OIDC tests stub the provider's three HTTP
   endpoints. Keycloak exists only as a dev-compose profile for manual testing. [M1]
 - O5. Right after the first login through the provider the user is redirected to a
   dedicated page saying that the administrators were informed and that they have to
-  wait for a group; later logins land on the home page as usual. [M4]
+  wait for a group; later logins land on the home page as usual. [M4] The first login
+  ends there also when it started from a protected address, which a user without a
+  group could not use yet.
+- O6. The provider's button on the login page posts straight to the provider, so
+  allauth's own page that asks to continue is never shown.
+- O7. In maintenance mode the login through the provider stays open like the password
+  login, as staff whose account exists only through the provider have no password.
 
 ## Invitations
 
@@ -141,3 +148,18 @@ admin's onboarding workflow; a second PR on top adds the OIDC login. [M3]
 - Q3. Whether finished invitations should reappear as a visible history (see I11).
 - Q4. Whether a browser-level acceptance test must drive the invitation flow before
   ADIT and RADIS adopt it.
+- Q5. Existing accounts and the provider. allauth does not join a provider login to an
+  existing account with the same email address: the person is sent to allauth's sign-up
+  form, which refuses that address, and no page of the app leads to where accounts are
+  connected. allauth can join the two by email address (SOCIALACCOUNT_EMAIL_AUTHENTICATION
+  with its AUTO_CONNECT setting), which is safe only if the provider vouches for its
+  addresses. This belongs to the migration of existing users, a non-goal here, but it
+  has to be decided before the provider login is switched on where accounts exist.
+- Q6. An account created through the provider has no password but can give itself one,
+  on allauth's "set password" page or through the reset mail. From then on the provider
+  no longer decides whether that person may log in. Either accept this or refuse both
+  for such accounts.
+- Q7. Logging out ends the app's session and not the provider's. On a shared
+  workstation the next person who uses the provider's button is let in as the previous
+  one for as long as the provider keeps its session. The app could ask the provider for
+  a fresh login every time (prompt=login) or end the provider's session on logout.
