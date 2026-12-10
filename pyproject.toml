@@ -34,9 +34,10 @@ dependencies = [
     "wait-for-it>=2.3.0",
     "watchfiles>=1.0.4",
     "whitenoise>=6.9.0",
-    "opentelemetry-api>=1.32.0",
-    "opentelemetry-sdk>=1.32.0",
-    "opentelemetry-exporter-otlp-proto-http>=1.32.0",
+    "opentelemetry-api>=1.46.0",
+    "opentelemetry-sdk>=1.46.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.46.0",
+    "opentelemetry-instrumentation-logging>=0.67b0",
 ]
 
 [project.optional-dependencies]
@@ -121,6 +122,10 @@ filterwarnings = [
     # which pytest 9.2 deprecates. Fixed upstream in microsoft/playwright-pytest#345
     # (unreleased as of 0.10.0); remove after upgrading past 0.10.0.
     "ignore:Session-scoped fixtures defined as instance methods are deprecated:pytest.PytestRemovedIn10Warning",
+    # opentelemetry-instrumentation-logging 0.67b1 still imports the deprecated
+    # opentelemetry._logs module. Fixed upstream in open-telemetry/opentelemetry-python-contrib#5445
+    # (unreleased as of 0.67b1); remove after upgrading past 0.67b1.
+    "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning:opentelemetry.instrumentation.logging",
 ]
 timeout = "60"
 
