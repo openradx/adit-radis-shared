@@ -17,6 +17,7 @@ from django.test import Client
 from django.urls import reverse
 
 from adit_radis_shared.accounts.models import User
+from adit_radis_shared.common.models import ProjectSettings
 
 SERVER_URL = "https://idp.example/realms/example-project"
 AUTHORIZATION_URL = "https://idp.example/authorize"
@@ -176,3 +177,23 @@ def test_second_oidc_login_reuses_user(client: Client, settings):
     assert User.objects.count() == 1
     # The admin was only informed on the first login.
     assert len(mail.outbox) == 1
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_staff_can_log_in_through_the_provider_in_maintenance_mode(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    login_via_oidc(client)
+    client.logout()
+    User.objects.filter(username="idp-user").update(is_staff=True)
+    project_settings = ProjectSettings.get()
+    project_settings.maintenance = True
+    project_settings.save()
+
+    # The account has no password, so the provider is its only way back in.
+    response = login_via_oidc(client)
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == reverse("home")
+    assert client.get(reverse("home")).status_code == 200
