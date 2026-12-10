@@ -266,6 +266,7 @@ def test_signup_with_invitation_creates_user(client: Client):
     assert len(mail.outbox) == 1
     assert mail.outbox[0].to == list(settings.ADMINS)
     assert user.username in mail.outbox[0].body
+    assert "Please activate the user and add them to a group" in mail.outbox[0].body
     response = client.get(reverse("account_inactive"))
     assert "have been informed" in response.text
 

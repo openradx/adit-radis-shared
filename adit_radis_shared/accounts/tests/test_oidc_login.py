@@ -137,6 +137,10 @@ def test_first_oidc_login_creates_user_without_group(client: Client, settings):
     assert len(mail.outbox) == 1
     assert mail.outbox[0].to == list(settings.ADMINS)
     assert user.username in mail.outbox[0].body
+    # Unlike an invited sign up the account is active at once, so there is only a group to ask for.
+    assert user.is_active
+    assert "Please add the user to a group" in mail.outbox[0].body
+    assert "activate" not in mail.outbox[0].body
     response = client.get(reverse("home"))
     assert "not assigned to any group yet" in response.text
 
