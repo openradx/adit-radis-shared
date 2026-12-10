@@ -1,15 +1,26 @@
 import re
 
-from django.http import HttpResponse
+from django.http import HttpRequest, HttpResponse
 from django.template.response import TemplateResponse
-from django.urls import NoReverseMatch, reverse
+from django.urls import NoReverseMatch, Resolver404, resolve, reverse
 
 from adit_radis_shared.common.models import ProjectSettings
 from adit_radis_shared.common.types import HtmxHttpRequest
 
+# The two addresses of allauth's OpenID Connect provider that a login passes before the
+# user is logged in. They only exist in a project that installs that provider.
+PROVIDER_LOGIN_URL_NAMES = {"openid_connect_login", "openid_connect_callback"}
+
 
 def is_html_response(response):
     return response.has_header("Content-Type") and response["Content-Type"].startswith("text/html")
+
+
+def is_provider_login_request(request: HttpRequest) -> bool:
+    try:
+        return resolve(request.path_info).view_name in PROVIDER_LOGIN_URL_NAMES
+    except Resolver404:
+        return False
 
 
 class MaintenanceMiddleware:
@@ -40,7 +51,9 @@ class MaintenanceMiddleware:
             if request.path.startswith("/api/"):
                 return HttpResponse(status=503)
 
-            if not request.user.is_staff:
+            # Staff are let in only once they are logged in, so both ways to log in stay
+            # open: the password login above and the one through an identity provider.
+            if not request.user.is_staff and not is_provider_login_request(request):
                 response = TemplateResponse(request, "common/maintenance.html", status=503)
                 return response.render()
 

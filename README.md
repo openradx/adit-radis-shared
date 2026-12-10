@@ -8,12 +8,48 @@ Shared Django apps between ADIT and RADIS.
 
 adit-radis-shared has an example app. To start it (for development):
 
+## OIDC login during development
+
+The dev compose file contains a Keycloak service that serves as identity provider. It imports
+the realm in the `keycloak` folder on startup, including a client and a user (`kc-user` /
+`kc-user`). The Keycloak admin interface is served under <http://keycloak.local:8090>.
+
+In production the identity provider is a separate service that is not part of this stack, so
+Keycloak is only started when its compose profile is enabled:
+
+```
+COMPOSE_PROFILES=keycloak uv run cli compose-up
+```
+
+The browser and the containers must reach Keycloak under the same URL, otherwise the issuer in
+the discovery document does not match. Therefore add the following line to the `/etc/hosts` file
+of the host:
+
+```
+127.0.0.1 keycloak.local
+```
+
+The OIDC login is only offered when `OIDC_SERVER_URL` is set in the `.env` file; it is
+empty in `example.env`, so set it to the realm URL given there when you start the stack
+with the `keycloak` profile.
+
+After the first login through the identity provider the user lands on a page saying that the
+admins were informed, and the admins get a mail asking them to put the new user into a group.
+
+A project that uses these apps needs the settings of the example project
+(`example_project/settings/base.py`): `allauth.socialaccount` and
+`allauth.socialaccount.providers.openid_connect` in `INSTALLED_APPS`, the
+`SOCIALACCOUNT_PROVIDERS` block, `SOCIALACCOUNT_ADAPTER` and `ACCOUNT_SIGNUP_REDIRECT_URL`.
+`allauth.socialaccount` is needed even when no identity provider is offered, because the shared
+login page loads its template tags.
+
 ## Invitations
 
 New users with a username and password can only sign up with an invitation. Users with the
 `accounts.add_invitation` permission open the invitations page from the admin section, where they
 enter an email address. The invitee gets a mail with a link to the sign-up page that is valid
-for `INVITATION_VALID_DAYS`. After the sign up the admins get a mail, as only they can put the new user into a group.
+for `INVITATION_VALID_DAYS`. After the sign up (and also after the first OIDC login) the admins
+get a mail, as only they can put the new user into a group.
 
 ## Available apps
 
