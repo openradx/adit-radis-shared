@@ -34,7 +34,14 @@ empty in `example.env`, so set it to the realm URL given there when you start th
 with the `keycloak` profile.
 
 After the first login through the identity provider the user lands on a page saying that the
-admins were informed, and the admins get the same mail as after an invited sign up.
+admins were informed, and the admins get a mail asking them to put the new user into a group.
+
+A project that uses these apps needs the settings of the example project
+(`example_project/settings/base.py`): `allauth.socialaccount` and
+`allauth.socialaccount.providers.openid_connect` in `INSTALLED_APPS`, the
+`SOCIALACCOUNT_PROVIDERS` block, `SOCIALACCOUNT_ADAPTER` and `ACCOUNT_SIGNUP_REDIRECT_URL`.
+`allauth.socialaccount` is needed even when no identity provider is offered, because the shared
+login page loads its template tags.
 
 ## Invitations
 
