@@ -49,7 +49,8 @@ class RestTokenAuthentication(BaseAuthentication):
     def verify_token(self, token_string: str) -> tuple[str, User | None, Token | None]:
         """
         This method verifies the token string by checking if the token
-        exists in the database and if the token is not expired.
+        exists in the database, if the token is not expired and if its
+        owner is an active user.
 
         :param token_string: The token string to be verified.
         :return: A tuple containing a message describing the result of the
@@ -70,5 +71,8 @@ class RestTokenAuthentication(BaseAuthentication):
 
         if token.is_expired():
             return "Invalid Token. Token is expired.", None, None
+
+        if not token.owner.is_active:
+            return "Invalid token. The owner of the token is deactivated.", None, None
 
         return "", token.owner, token
