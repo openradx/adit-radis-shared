@@ -18,11 +18,13 @@
     {% if socialaccount_providers %}
         <hr />
         {% for provider in socialaccount_providers %}
-            {# A link, not a button: the shared Playwright login helper clicks the one "Log In" button. #}
-            <p>
-                <a class="btn btn-outline-primary"
-                   href="{% provider_login_url provider process='login' %}">Log in with {{ provider.name }}</a>
-            </p>
+            {# A form that posts: allauth answers a plain link with a page of its own that asks to continue. #}
+            <form method="post"
+                  class="mb-3"
+                  action="{% provider_login_url provider process='login' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-primary">Log in with {{ provider.name }}</button>
+            </form>
         {% endfor %}
     {% endif %}
     <hr />

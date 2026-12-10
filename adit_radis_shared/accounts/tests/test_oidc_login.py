@@ -6,6 +6,8 @@ Django test client without a real identity provider. A real Keycloak is only
 used for manual testing during development, see the README.
 """
 
+import html
+import re
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -62,9 +64,21 @@ def mock_identity_provider():
     responses.get(USERINFO_URL, json=USERINFO)
 
 
-def login_via_oidc(client: Client):
-    """Run the full authorization code flow and return the final response."""
-    response = client.post(reverse("openid_connect_login", kwargs={"provider_id": "oidc"}))
+def provider_form_action(login_page: str) -> str:
+    """The address the identity provider's button on the login page posts to."""
+    for attributes, body in re.findall(r"<form\b([^>]*)>(.*?)</form>", login_page, flags=re.S):
+        if "Log in with Example IdP" in body:
+            action = re.search(r'action="([^"]*)"', attributes)
+            assert action and 'method="post"' in attributes
+            assert "csrfmiddlewaretoken" in body
+            return html.unescape(action.group(1))
+    raise AssertionError("The login page has no form for the identity provider.")
+
+
+def login_via_oidc(client: Client, login_url: str | None = None):
+    """Run the full authorization code flow from the login page and return the final response."""
+    login_page = client.get(login_url or reverse("account_login")).text
+    response = client.post(provider_form_action(login_page))
     assert response.status_code == 302
     redirect = urlparse(response.headers["Location"])
     assert response.headers["Location"].startswith(AUTHORIZATION_URL)
@@ -81,6 +95,10 @@ def test_login_page_offers_oidc_login(client: Client, settings):
     settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
     response = client.get(reverse("account_login"))
     assert "Log in with Example IdP" in response.text
+    # The button posts straight to the provider's login view. A link would be answered
+    # with allauth's own page that asks to continue, as SOCIALACCOUNT_LOGIN_ON_GET is off.
+    login_view = reverse("openid_connect_login", kwargs={"provider_id": "oidc"})
+    assert provider_form_action(response.text) == login_view + "?process=login"
 
 
 @pytest.mark.django_db
