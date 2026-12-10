@@ -23,5 +23,9 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         # The user only exists in the app from the first login on, so this is the
         # earliest moment an admin can put them into a group.
         user = super().save_user(request, sociallogin, form)
+        # Without a group the new user cannot use the page they were heading for, so
+        # they are sent to ACCOUNT_SIGNUP_REDIRECT_URL, which allauth only falls back
+        # to when the login carries no next address.
+        sociallogin.state.pop("next", None)
         send_new_user_mail_to_admins(request, cast(User, user))
         return user

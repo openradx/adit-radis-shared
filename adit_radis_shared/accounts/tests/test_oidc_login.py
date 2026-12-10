@@ -142,6 +142,25 @@ def test_first_oidc_login_creates_user_without_group(client: Client, settings):
 
 @responses.activate
 @pytest.mark.django_db
+def test_first_oidc_login_ignores_the_page_the_user_was_heading_for(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    login_url = reverse("account_login") + "?next=" + reverse("profile")
+
+    # A new user has no group and could not use that page yet, so the first login
+    # still ends on the page that tells them what happens next.
+    response = login_via_oidc(client, login_url)
+    assert response.status_code == 302
+    assert response.headers["Location"] == reverse("first_login")
+
+    client.logout()
+    response = login_via_oidc(client, login_url)
+    assert response.status_code == 302
+    assert response.headers["Location"] == reverse("profile")
+
+
+@responses.activate
+@pytest.mark.django_db
 def test_second_oidc_login_reuses_user(client: Client, settings):
     settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
     mock_identity_provider()
