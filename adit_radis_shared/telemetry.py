@@ -36,7 +36,7 @@ def add_otel_logging_handler(logging_config: dict) -> None:
         "otel",
         {
             "level": "DEBUG",
-            "class": "opentelemetry.sdk._logs.LoggingHandler",
+            "class": "opentelemetry.instrumentation.logging.handler.LoggingHandler",
         },
     )
 
@@ -101,16 +101,13 @@ def setup_opentelemetry(instrumentors: Iterable[type] | None = None) -> None:
 
     try:
         # Import OpenTelemetry modules only when needed.
-        # Note: _logs and _log_exporter use underscore-prefixed modules because the
-        # OTel Python logging SDK is still experimental. These are the official imports
-        # recommended by the OTel Python documentation.
         from opentelemetry import metrics, trace
-        from opentelemetry._logs import set_logger_provider
-        from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
+        from opentelemetry.exporter.otlp.proto.http.log_exporter import OTLPLogExporter
         from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
         from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-        from opentelemetry.sdk._logs import LoggerProvider
-        from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
+        from opentelemetry.logs import set_logger_provider
+        from opentelemetry.sdk.logs import LoggerProvider
+        from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
         from opentelemetry.sdk.metrics import MeterProvider
         from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
         from opentelemetry.sdk.resources import Resource

@@ -2,6 +2,8 @@
 pluggable-instrumentor contract used by setup_opentelemetry()."""
 
 import importlib
+import logging
+import logging.config
 from typing import Any
 
 import pytest
@@ -255,6 +257,23 @@ def test_add_otel_logging_handler_is_idempotent() -> None:
 
     assert logging_config["loggers"]["myapp"]["handlers"].count("otel") == 1
     assert logging_config["root"]["handlers"].count("otel") == 1
+
+
+def test_add_otel_logging_handler_class_is_loadable() -> None:
+    """The handler is referenced by dotted path, so a path that no longer
+    exists only surfaces when Django applies LOGGING at startup. Resolve and
+    instantiate it the way logging.config.dictConfig does."""
+    logging_config: dict[str, Any] = {"version": 1}
+
+    telemetry.add_otel_logging_handler(logging_config)
+
+    handler_path = logging_config["handlers"]["otel"]["class"]
+    handler_cls = logging.config.BaseConfigurator({}).resolve(handler_path)
+    handler = handler_cls()
+    try:
+        assert isinstance(handler, logging.Handler)
+    finally:
+        handler.close()
 
 
 def test_module_imports_without_django_extras() -> None:
