@@ -66,6 +66,25 @@ def test_wrong_protocol_is_rejected():
 
 
 @pytest.mark.django_db
+def test_token_of_deactivated_user_is_rejected():
+    user = UserFactory.create()
+    token, token_string = Token.objects.create_token(user, "valid token", expires=None)
+    assert _authenticate(token_string) is not None
+    token.refresh_from_db()
+    last_used = token.last_used
+
+    # Deactivating a user is how an admin takes their access away; it has to end
+    # the access through the API as well, not only the login.
+    user.is_active = False
+    user.save()
+
+    with pytest.raises(AuthenticationFailed):
+        _authenticate(token_string)
+    token.refresh_from_db()
+    assert token.last_used == last_used
+
+
+@pytest.mark.django_db
 def test_expired_token_is_rejected():
     user = UserFactory.create()
     expires = timezone.now() - timedelta(hours=1)
