@@ -1,5 +1,6 @@
 {% extends "accounts/accounts_layout.html" %}
 {% load crispy from crispy_forms_tags %}
+{% load socialaccount %}
 {% block title %}
     Login
 {% endblock title %}
@@ -13,6 +14,19 @@
         {{ redirect_field }}
         <input type="submit" class="btn btn-primary" value="Log In" />
     </form>
+    {% get_providers as socialaccount_providers %}
+    {% if socialaccount_providers %}
+        <hr />
+        {% for provider in socialaccount_providers %}
+            {# A form that posts: allauth answers a plain link with a page of its own that asks to continue. #}
+            <form method="post"
+                  class="mb-3"
+                  action="{% provider_login_url provider process='login' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-primary">Log in with {{ provider.name }}</button>
+            </form>
+        {% endfor %}
+    {% endif %}
     <hr />
     <p>
         Forgot your password?
