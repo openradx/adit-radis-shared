@@ -13,9 +13,11 @@ from .views import (
     example_background_task_view,
     example_date_input,
     example_messages,
+    health,
 )
 
 urlpatterns = [
+    path("health/", health, name="health"),
     path("", HomeView.as_view(), name="home"),
     path("update-preferences/", UpdatePreferencesView.as_view()),
     path("admin-section/", admin_section, name="admin_section"),
