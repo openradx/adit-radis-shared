@@ -70,7 +70,8 @@ class CommandHelper:
         return env_file
 
     def load_config_from_env_file(self) -> dict[str, str | None]:
-        return dotenv_values(self._get_env_file())
+        # The containers get the values verbatim, so a ${...} must not be replaced here either
+        return dotenv_values(self._get_env_file(), interpolate=False)
 
     def find_quoted_env_file_keys(self) -> list[str]:
         """Find keys in the .env file whose values are wrapped in quotes.
@@ -224,6 +225,14 @@ class CommandHelper:
 
     def prepare_environment(self):
         config = self.load_config_from_env_file()
+
+        # Otherwise a folder with that literal name would be created and used
+        for key, value in config.items():
+            if key.endswith(("_DIR", "_FILE")) and value and "${" in value:
+                sys.exit(
+                    f"Found a variable in the path {key} in the .env file. Variables are not "
+                    "replaced there. Please write out the path."
+                )
 
         backup_dir = config.get("BACKUP_DIR")
         if not backup_dir:

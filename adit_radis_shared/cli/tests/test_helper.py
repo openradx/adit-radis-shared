@@ -76,7 +76,7 @@ def test_compose_up_in_production_detaches_and_passes_env_file_values(
     assert "NO_VALUE" not in env
 
 
-@pytest.mark.parametrize("password", ["$secret", "a${b"])
+@pytest.mark.parametrize("password", ["$secret", "a${b", "a${MISSING}b"])
 @pytest.mark.parametrize(
     "command", [commands.compose_build, commands.compose_pull, commands.compose_down]
 )
@@ -90,6 +90,20 @@ def test_compose_commands_in_production_keep_compose_from_reading_the_env_file(
     [(_, env)] = executed
     assert env["POSTGRES_PASSWORD"] == password
     assert env["COMPOSE_ENV_FILES"] == os.devnull
+
+
+@pytest.mark.parametrize("environment", ["development", "production"])
+@pytest.mark.parametrize("key", ["BACKUP_DIR", "MOUNT_DIR", "SSL_SERVER_CERT_FILE"])
+def test_compose_up_rejects_variables_in_paths(
+    tmp_path: Path, executed: list[tuple[str, dict[str, Any]]], environment: str, key: str
+):
+    (tmp_path / ".env").write_text(f"ENVIRONMENT={environment}\n{key}={tmp_path}/${{FOO}}/bar\n")
+
+    with pytest.raises(SystemExit, match=key):
+        commands.compose_up()
+
+    assert executed == []
+    assert [path.name for path in tmp_path.iterdir()] == [".env"]
 
 
 def test_compose_env_is_empty_in_development(tmp_path: Path):
