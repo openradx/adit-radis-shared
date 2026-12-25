@@ -76,8 +76,8 @@ class CommandHelper:
         """Find keys in the .env file whose values are wrapped in quotes.
 
         The .env file is passed to the containers with the env_file option in the
-        compose files. 'docker stack deploy' passes those values on verbatim
-        (quotes included), so quoted values are almost certainly a mistake.
+        compose files. Its raw format passes those values on verbatim (quotes
+        included), so quoted values are almost certainly a mistake.
         """
         quoted_keys: list[str] = []
         for line in self._get_env_file().read_text(encoding="utf-8").splitlines():
@@ -190,6 +190,20 @@ class CommandHelper:
 
         return cmd
 
+    def get_compose_env(self) -> dict[str, str]:
+        """The variables Compose needs in production to interpolate the compose files.
+
+        Compose would interpolate a $ in the values (e.g. of secrets) it reads from the
+        .env file itself, so we pass the values as environment variables and keep it from
+        reading the file.
+        """
+        if not self.is_production():
+            return {}
+
+        config = self.load_config_from_env_file()
+        env = {key: value for key, value in config.items() if value is not None}
+        return {**env, "COMPOSE_ENV_FILES": os.devnull}
+
     def append_extra_args(self, cmd: str, extra_args: list[str]) -> str:
         """Append caller-supplied arguments as one shell word each.
 
@@ -222,16 +236,29 @@ class CommandHelper:
         if not backup_path.is_dir():
             sys.exit(f"Invalid BACKUP_DIR {backup_path.absolute()}.")
 
+    def is_swarm_stack_running(self) -> bool:
+        """Check if a Docker Swarm stack with the name of this stack is deployed.
+
+        Its services count even without a running container, as Swarm may start them again
+        at any time. Its containers count too, as they outlive the services for a moment
+        when the stack is removed.
+        """
+        label_filter = f"--filter label=com.docker.stack.namespace={self.get_stack_name()}"
+        if self.capture_cmd(f"docker ps -q {label_filter}").strip():
+            return True
+
+        # Only a Swarm manager can list services, on other hosts the command fails
+        is_manager = self.capture_cmd("docker info --format '{{.Swarm.ControlAvailable}}'")
+        if is_manager.strip() != "true":
+            return False
+        return bool(self.capture_cmd(f"docker service ls -q {label_filter}").strip())
+
     def find_running_container_id(self, name: str):
-        sep = "_" if self.is_production() else "-"
-        cmd = f"docker ps -q -f name={self.get_stack_name()}{sep}{name} -f status=running"
-        cmd += " | head -n1"
-        result = self.capture_cmd(cmd)
-        if result:
-            container_id = result.strip()
-            if container_id:
-                return container_id
-        return None
+        cmd = "docker ps -q --filter status=running"
+        cmd += f" --filter label=com.docker.compose.project={self.get_stack_name()}"
+        cmd += f" --filter label=com.docker.compose.service={name}"
+        container_ids = self.capture_cmd(cmd).split()
+        return container_ids[0] if container_ids else None
 
     def confirm(self, question: str) -> bool:
         valid = {"yes": True, "y": True, "ye": True, "no": False, "n": False}
@@ -270,7 +297,9 @@ class CommandHelper:
         return get_random_secret_key()
 
     def generate_secure_password(self, length=12):
-        characters = string.ascii_letters + string.digits + string.punctuation
+        # Without the characters that have a special meaning in an .env file
+        punctuation = "".join(c for c in string.punctuation if c not in "\"'`$#\\")
+        characters = string.ascii_letters + string.digits + punctuation
         return "".join(secrets.choice(characters) for _ in range(length))
 
     def generate_auth_token(self, length=20):

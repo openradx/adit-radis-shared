@@ -55,13 +55,18 @@ def _build_resource_attributes(service_name: str) -> dict[str, str]:
 
     `service.component` is added when the SERVICE_COMPONENT env var is set,
     letting the observability overlay tag each container without needing to
-    splice substrings into OTEL_RESOURCE_ATTRIBUTES per service. When TASK_SLOT
-    holds a digit (Swarm interpolates `{{.Task.Slot}}` to the replica ordinal),
-    it is appended as `-N` so replicas of the same service are distinguishable.
-    Outside Swarm the literal template passes through unprocessed; the digit
-    check drops it so dev signals stay clean.
+    splice substrings into OTEL_RESOURCE_ATTRIBUTES per service.
+
+    `service.instance.id` is the hostname (by default the container ID), so
+    replicas of the same service are distinguishable. When TASK_SLOT holds a digit
+    (Swarm interpolates `{{.Task.Slot}}` to the replica ordinal), it is also
+    appended to the component as `-N`. Outside Swarm the literal template passes
+    through unprocessed; the digit check drops it.
     """
-    attrs: dict[str, str] = {"service.name": service_name}
+    attrs: dict[str, str] = {
+        "service.name": service_name,
+        "service.instance.id": socket.gethostname(),
+    }
     if component := os.environ.get("SERVICE_COMPONENT"):
         slot = os.environ.get("TASK_SLOT", "")
         if slot.isdigit():
@@ -117,9 +122,7 @@ def setup_opentelemetry(instrumentors: Iterable[type] | None = None) -> None:
         service_name = os.environ.get("OTEL_SERVICE_NAME")
         if not service_name:
             site_name = os.environ.get("SITE_NAME", "unknown")
-            hostname = socket.gethostname()
-            # Docker hostnames are like "web.local", "worker.local"
-            role = hostname.split(".")[0] if "." in hostname else hostname
+            role = os.environ.get("SERVICE_COMPONENT") or socket.gethostname().split(".")[0]
             service_name = f"{site_name}-{role}".lower().replace(" ", "-")
 
         # Create resource with service name and (optionally) component

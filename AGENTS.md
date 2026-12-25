@@ -80,7 +80,9 @@ uv run cli generate-auth-token       # Generate API authentication token
 
 ### Docker Services
 
+- **init**: One-shot bootstrap (`migrate`, superuser, in dev also example data) after `postgres` is healthy; the other app services wait until it succeeded (`depends_on`)
 - **web**: Django dev server with Daphne (port 8000)
+- **proxy**: Only in production: Caddy on 80/443, terminates TLS and balances the web replicas (`caddy/Caddyfile`)
 - **worker**: Procrastinate background task processor
 - **postgres**: PostgreSQL 17 database (port 5432)
 

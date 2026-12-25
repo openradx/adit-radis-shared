@@ -2,37 +2,53 @@ x-app: &default-app
   volumes:
     - ${BACKUP_DIR:?}:/backups
   depends_on:
-    - postgres
+    postgres:
+      condition: service_healthy
   env_file:
-    - .env
-  environment:
+    # Without "raw" Compose would interpolate a $ in the values (e.g. of secrets)
+    - path: .env
+      format: raw
+  environment: &default-environment
     DATABASE_URL: postgres://postgres:postgres@postgres.local:5432/postgres
     DBBACKUP_STORAGE_LOCATION: /backups
     IS_DOCKER_CONTAINER: 1
 
 services:
-  # We have to to define the init servce in base (even if we don't use it
-  # in development) to set the correct environment variables.
   init:
     <<: *default-app
-    hostname: init.local
+    environment:
+      <<: *default-environment
+      SERVICE_COMPONENT: init
 
   web:
     <<: *default-app
+    environment:
+      <<: *default-environment
+      SERVICE_COMPONENT: web
     build:
       args:
         - PROJECT_VERSION=${PROJECT_VERSION:?}
-    hostname: web.local
 
   worker:
     <<: *default-app
-    hostname: worker.local
+    environment:
+      <<: *default-environment
+      SERVICE_COMPONENT: worker
 
   postgres:
     image: postgres:17@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
     hostname: postgres.local
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # Checks over TCP as the temporary server that initializes a new database
+      # only listens on the Unix socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 180s
+      start_interval: 1s
 
 volumes:
   postgres_data:
