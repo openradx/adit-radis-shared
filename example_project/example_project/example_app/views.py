@@ -29,7 +29,7 @@ from .tasks import example_task
 
 
 def health(request: HttpRequest) -> JsonResponse:
-    return JsonResponse({"status": "ok"})
+    return JsonResponse({"status": "ok", "version": settings.PROJECT_VERSION})
 
 
 class HomeView(BaseHomeView):
