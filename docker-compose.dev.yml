@@ -4,6 +4,11 @@ x-app: &default-app
   pull_policy: build
   environment:
     DJANGO_SETTINGS_MODULE: example_project.settings.development
+
+x-after-init: &after-init
+  depends_on:
+    init:
+      condition: service_completed_successfully
   develop:
     watch:
       - action: sync
@@ -18,35 +23,37 @@ x-app: &default-app
 
 services:
   init:
-    profiles:
-      - never
+    <<: *default-app
+    image: ${STACK_NAME:-example_project_dev}-init:latest
+    command: >
+      bash -c "
+        cd example_project &&
+        ./manage.py migrate &&
+        ./manage.py create_superuser &&
+        ./manage.py create_example_users &&
+        ./manage.py create_example_groups &&
+        ./manage.py create_example_jobs &&
+        ./manage.py retry_stalled_jobs
+      "
 
   web:
-    <<: *default-app
+    <<: [*default-app, *after-init]
     image: ${STACK_NAME:-example_project_dev}-web:latest
     ports:
       - ${WEB_DEV_PORT:-8000}:8000
       - ${REMOTE_DEBUGGING_PORT:-5678}:${REMOTE_DEBUGGING_PORT:-5678}
     command: >
       bash -c "
-        cd example_project;
-        wait-for-it -s postgres.local:5432 -t ${WAIT_POSTGRES_TIMEOUT:-180} &&
-        ./manage.py migrate &&
-        ./manage.py create_superuser &&
-        ./manage.py create_example_users &&
-        ./manage.py create_example_groups &&
-        ./manage.py create_example_jobs &&
-        ./manage.py retry_stalled_jobs &&
+        cd example_project &&
         ./manage.py runserver 0.0.0.0:8000
       "
 
   worker:
-    <<: *default-app
+    <<: [*default-app, *after-init]
     image: ${STACK_NAME:-example_project_dev}-worker:latest
     command: >
       bash -c "
-        cd example_project;
-        wait-for-it -s postgres.local:5432 -t ${WAIT_POSTGRES_TIMEOUT:-180} &&
+        cd example_project &&
         ./manage.py bg_worker -l debug --autoreload
       "
 

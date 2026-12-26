@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -66,10 +67,10 @@ def randomize_env_secrets():
     if not env_file.is_file():
         sys.exit("Workspace not initialized (.env file does not exist).")
 
-    set_key(env_file, "DJANGO_SECRET_KEY", helper.generate_django_secret_key())
-    set_key(env_file, "POSTGRES_PASSWORD", helper.generate_secure_password())
-    set_key(env_file, "ADMIN_USER_PASSWORD", helper.generate_secure_password())
-    set_key(env_file, "ADMIN_AUTH_TOKEN", helper.generate_auth_token())
+    set_key(env_file, "DJANGO_SECRET_KEY", helper.generate_django_secret_key(), quote_mode="never")
+    set_key(env_file, "POSTGRES_PASSWORD", helper.generate_secure_password(), quote_mode="never")
+    set_key(env_file, "SUPERUSER_PASSWORD", helper.generate_secure_password(), quote_mode="never")
+    set_key(env_file, "SUPERUSER_AUTH_TOKEN", helper.generate_auth_token(), quote_mode="never")
 
 
 def compose_build(
@@ -95,6 +96,7 @@ def compose_build(
     helper.execute_cmd(
         cmd,
         env={
+            **helper.get_compose_env(),
             "COMPOSE_BAKE": "true",
             "PROJECT_VERSION": helper.get_local_project_version(),
             "STACK_NAME": helper.get_stack_name(),
@@ -119,6 +121,7 @@ def compose_pull(
     helper.execute_cmd(
         cmd,
         env={
+            **helper.get_compose_env(),
             "COMPOSE_BAKE": "true",
             "PROJECT_VERSION": helper.get_local_project_version(),
         },
@@ -134,7 +137,11 @@ def compose_up(
         typer.Argument(help="Extra arguments passed to 'docker compose up' (after '--')"),
     ] = None,
 ):
-    """Start stack with docker compose"""
+    """Start stack with docker compose
+
+    In production the containers run in the background and nothing is built. The command
+    returns when they are up and healthy, and fails if one of them isn't.
+    """
 
     profile = profile or []
     extra_args = extra_args or []
@@ -142,18 +149,33 @@ def compose_up(
     helper = CommandHelper()
     helper.prepare_environment()
 
-    if helper.is_production():
+    quoted_keys = helper.find_quoted_env_file_keys()
+    if quoted_keys:
         sys.exit(
-            "Starting containers with compose-up can only be used in development. "
-            "Check ENVIRONMENT setting in .env file."
+            "Found quoted values in the .env file for the following keys: "
+            f"{', '.join(quoted_keys)}. The values are passed to the containers verbatim "
+            "(including the quotes). Please remove the quotes."
         )
 
     cmd = f"{helper.build_compose_cmd(profile)} up"
+
+    if helper.is_production():
+        stack_name = helper.get_stack_name()
+        if helper.is_swarm_stack_running():
+            sys.exit(
+                f"The Docker Swarm stack {stack_name} is still deployed. Two stacks on the same "
+                f"database volume would corrupt it. Run 'docker stack rm {stack_name}' and wait "
+                "until its containers are gone."
+            )
+
+        cmd += " --detach --wait --no-build"
+
     cmd = helper.append_extra_args(cmd, extra_args)
 
     helper.execute_cmd(
         cmd,
         env={
+            **helper.get_compose_env(),
             "COMPOSE_BAKE": "true",
             "PROJECT_VERSION": helper.get_local_project_version(),
             "STACK_NAME": helper.get_stack_name(),
@@ -175,6 +197,9 @@ def compose_down(
     Extra arguments are passed through to 'docker compose down', so for instance
     '-- --remove-orphans' also removes containers that belong to the project but are
     absent from the compose files, which Compose otherwise only warns about.
+
+    '-- -v' also deletes the volumes including the database. In production this must be
+    confirmed by typing the name of the stack.
     """
 
     profile = profile or []
@@ -182,71 +207,21 @@ def compose_down(
 
     helper = CommandHelper()
 
+    # Also matches combined short options like -vt10 and the deprecated --volume
+    deletes_volumes = any(re.match(r"--volume|-[^-]*v", arg) for arg in extra_args)
+    if deletes_volumes and helper.is_production():
+        helper.confirm_volume_deletion()
+
     cmd = f"{helper.build_compose_cmd(profile)} down"
     cmd = helper.append_extra_args(cmd, extra_args)
 
-    helper.execute_cmd(cmd, env={"PROJECT_VERSION": helper.get_local_project_version()})
-
-
-def stack_deploy(
-    extra_args: Annotated[
-        list[str] | None,
-        typer.Argument(help="Extra arguments passed to 'docker stack deploy' (after '--')"),
-    ] = None,
-):
-    """Deploy stack with Docker Swarm
-
-    Extra arguments are passed through to 'docker stack deploy', so for instance
-    '-- --prune' removes services that are no longer defined in the compose files.
-    Swarm prunes every service the deployment does not declare, so pass that only
-    when deploying the complete set of compose files.
-    """
-
-    extra_args = extra_args or []
-
-    helper = CommandHelper()
-    helper.prepare_environment()
-
-    if not helper.is_production():
-        sys.exit(
-            "stack-deploy task can only be used in production environment. "
-            "Check ENVIRONMENT setting in .env file."
-        )
-
-    quoted_keys = helper.find_quoted_env_file_keys()
-    if quoted_keys:
-        sys.exit(
-            "Found quoted values in the .env file for the following keys: "
-            f"{', '.join(quoted_keys)}. Docker Swarm passes env file values to the "
-            "containers verbatim (including the quotes). Please remove the quotes."
-        )
-
-    # Docker Swarm Mode does not interpolate variables from a .env file, so we load it
-    # manually and pass the content as environment variables to the deploy command
-    # (the containers themselves get the .env file via the env_file compose option).
-    env = helper.load_config_from_env_file()
-
-    env["PROJECT_VERSION"] = helper.get_local_project_version()
-    env["STACK_NAME"] = helper.get_stack_name()
-
-    cmd = "docker stack deploy --detach "
-    cmd = helper.append_extra_args(cmd, extra_args)
-    cmd += f" -c {helper.get_compose_base_file()}"
-    cmd += f" -c {helper.get_compose_env_file()}"
-
-    override_file = helper.get_compose_override_file()
-    if override_file:
-        cmd += f" -c {override_file}"
-
-    cmd += f" {helper.get_stack_name()}"
-    helper.execute_cmd(cmd, env=env)
-
-
-def stack_rm():
-    """Remove stack from Docker Swarm"""
-
-    helper = CommandHelper()
-    helper.execute_cmd(f"docker stack rm {helper.get_stack_name()}")
+    helper.execute_cmd(
+        cmd,
+        env={
+            **helper.get_compose_env(),
+            "PROJECT_VERSION": helper.get_local_project_version(),
+        },
+    )
 
 
 def lint():
@@ -310,7 +285,10 @@ def shell(
 
     helper = CommandHelper()
 
-    helper.execute_cmd(f"{helper.build_compose_cmd()} exec {container} python manage.py shell_plus")
+    helper.execute_cmd(
+        f"{helper.build_compose_cmd()} exec {container} python manage.py shell_plus",
+        env=helper.get_compose_env(),
+    )
 
 
 def show_outdated():
@@ -358,7 +336,7 @@ def db_restore():
     )
     web_container_id = helper.find_running_container_id("web")
     if web_container_id is None:
-        sys.exit("Web container is not running. Run 'uv run ./manage.py compose-up' first.")
+        sys.exit("Web container is not running. Run 'uv run cli compose-up' first.")
 
     helper.execute_cmd(
         f"docker exec --env DJANGO_SETTINGS_MODULE={settings} "

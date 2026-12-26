@@ -42,6 +42,7 @@ jobs:
           target: development
           load: true
           tags: |
+            example_project_dev-init:latest
             example_project_dev-web:latest
             example_project_dev-worker:latest
           cache-from: type=gha

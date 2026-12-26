@@ -70,14 +70,15 @@ class CommandHelper:
         return env_file
 
     def load_config_from_env_file(self) -> dict[str, str | None]:
-        return dotenv_values(self._get_env_file())
+        # The containers get the values verbatim, so a ${...} must not be replaced here either
+        return dotenv_values(self._get_env_file(), interpolate=False)
 
     def find_quoted_env_file_keys(self) -> list[str]:
         """Find keys in the .env file whose values are wrapped in quotes.
 
         The .env file is passed to the containers with the env_file option in the
-        compose files. 'docker stack deploy' passes those values on verbatim
-        (quotes included), so quoted values are almost certainly a mistake.
+        compose files. Its raw format passes those values on verbatim (quotes
+        included), so quoted values are almost certainly a mistake.
         """
         quoted_keys: list[str] = []
         for line in self._get_env_file().read_text(encoding="utf-8").splitlines():
@@ -88,15 +89,23 @@ class CommandHelper:
                 quoted_keys.append(match.group(1))
         return quoted_keys
 
-    def capture_cmd(self, cmd: str) -> str:
+    def capture_cmd(self, cmd: str, env: dict[str, str] | None = None) -> str:
         """Capture the output of a shell command.
 
         Args:
             cmd: The command to execute
+            env: Additional environment variables to set for the command.
         Returns:
             The output of the command.
         """
-        result = subprocess.run(cmd, shell=True, capture_output=True, text=True, check=True)
+        result = subprocess.run(
+            cmd,
+            shell=True,
+            capture_output=True,
+            text=True,
+            check=True,
+            env={**os.environ, **(env or {})},
+        )
         return result.stdout
 
     def execute_cmd(
@@ -190,6 +199,20 @@ class CommandHelper:
 
         return cmd
 
+    def get_compose_env(self) -> dict[str, str]:
+        """The variables Compose needs in production to interpolate the compose files.
+
+        Compose would interpolate a $ in the values (e.g. of secrets) it reads from the
+        .env file itself, so we pass the values as environment variables and keep it from
+        reading the file.
+        """
+        if not self.is_production():
+            return {}
+
+        config = self.load_config_from_env_file()
+        env = {key: value for key, value in config.items() if value is not None}
+        return {**env, "COMPOSE_ENV_FILES": os.devnull}
+
     def append_extra_args(self, cmd: str, extra_args: list[str]) -> str:
         """Append caller-supplied arguments as one shell word each.
 
@@ -211,6 +234,14 @@ class CommandHelper:
     def prepare_environment(self):
         config = self.load_config_from_env_file()
 
+        # Otherwise a folder with that literal name would be created and used
+        for key, value in config.items():
+            if key.endswith(("_DIR", "_FILE")) and value and "$" in value:
+                sys.exit(
+                    f"Found a variable in the path {key} in the .env file. Variables are not "
+                    "replaced there. Please write out the path."
+                )
+
         backup_dir = config.get("BACKUP_DIR")
         if not backup_dir:
             return
@@ -222,16 +253,32 @@ class CommandHelper:
         if not backup_path.is_dir():
             sys.exit(f"Invalid BACKUP_DIR {backup_path.absolute()}.")
 
+    def is_swarm_stack_running(self) -> bool:
+        """Check if a Docker Swarm stack with the name of this stack is deployed.
+
+        Its services count even without a running container, as Swarm may start them again
+        at any time. Its containers count too, as they outlive the services for a moment
+        when the stack is removed.
+        """
+        # A DOCKER_HOST in the .env file also applies to Compose, so ask the same server
+        env = self.get_compose_env()
+
+        label_filter = f"--filter label=com.docker.stack.namespace={self.get_stack_name()}"
+        if self.capture_cmd(f"docker ps -q {label_filter}", env).strip():
+            return True
+
+        # Only a Swarm manager can list services, on other hosts the command fails
+        is_manager = self.capture_cmd("docker info --format '{{.Swarm.ControlAvailable}}'", env)
+        if is_manager.strip() != "true":
+            return False
+        return bool(self.capture_cmd(f"docker service ls -q {label_filter}", env).strip())
+
     def find_running_container_id(self, name: str):
-        sep = "_" if self.is_production() else "-"
-        cmd = f"docker ps -q -f name={self.get_stack_name()}{sep}{name} -f status=running"
-        cmd += " | head -n1"
-        result = self.capture_cmd(cmd)
-        if result:
-            container_id = result.strip()
-            if container_id:
-                return container_id
-        return None
+        cmd = "docker ps -q --filter status=running"
+        cmd += f" --filter label=com.docker.compose.project={self.get_stack_name()}"
+        cmd += f" --filter label=com.docker.compose.service={name}"
+        container_ids = self.capture_cmd(cmd).split()
+        return container_ids[0] if container_ids else None
 
     def confirm(self, question: str) -> bool:
         valid = {"yes": True, "y": True, "ye": True, "no": False, "n": False}
@@ -244,6 +291,22 @@ class CommandHelper:
                 return valid[choice]
             else:
                 sys.stdout.write("Please respond with 'yes' or 'no' (or 'y' or 'n').\n")
+
+    def confirm_volume_deletion(self):
+        """Exit unless the user types the name of the stack."""
+        stack_name = self.get_stack_name()
+        print(
+            f"WARNING: This permanently deletes all volumes of the production stack {stack_name}, "
+            "including the database. This cannot be undone."
+        )
+        if not sys.stdin.isatty():
+            sys.exit("Aborted. This must be confirmed in a terminal.")
+        try:
+            answer = input(f"Type the stack name ({stack_name}) to continue: ")
+        except EOFError:  # Ctrl+D
+            answer = ""
+        if answer.strip() != stack_name:
+            sys.exit("Aborted. Nothing was stopped or deleted.")
 
     def get_latest_remote_version_tag(self, owner, repo) -> str | None:
         url = f"https://api.github.com/repos/{owner}/{repo}/tags"
@@ -270,7 +333,9 @@ class CommandHelper:
         return get_random_secret_key()
 
     def generate_secure_password(self, length=12):
-        characters = string.ascii_letters + string.digits + string.punctuation
+        # Without the characters that have a special meaning in an .env file
+        punctuation = "".join(c for c in string.punctuation if c not in "\"'`$#\\")
+        characters = string.ascii_letters + string.digits + punctuation
         return "".join(secrets.choice(characters) for _ in range(length))
 
     def generate_auth_token(self, length=20):
