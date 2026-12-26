@@ -107,7 +107,14 @@ def test_compose_up_rejects_variables_in_paths(
     assert [path.name for path in tmp_path.iterdir()] == [".env"]
 
 
-VOLUME_ARGS = [["-v"], ["--volumes"], ["--volumes=true"], ["-t", "10", "-v"], ["-vt10"]]
+VOLUME_ARGS = [
+    ["-v"],
+    ["--volume"],
+    ["--volumes"],
+    ["--volumes=true"],
+    ["-t", "10", "-v"],
+    ["-vt10"],
+]
 
 
 @pytest.mark.parametrize("extra_args", VOLUME_ARGS)

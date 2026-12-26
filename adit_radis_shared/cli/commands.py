@@ -207,8 +207,8 @@ def compose_down(
 
     helper = CommandHelper()
 
-    # Also matches combined short options like -vt10
-    deletes_volumes = any(re.match(r"--volumes|-[^-]*v", arg) for arg in extra_args)
+    # Also matches combined short options like -vt10 and the deprecated --volume
+    deletes_volumes = any(re.match(r"--volume|-[^-]*v", arg) for arg in extra_args)
     if deletes_volumes and helper.is_production():
         helper.confirm_volume_deletion()
 
