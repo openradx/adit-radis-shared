@@ -281,6 +281,20 @@ class CommandHelper:
             else:
                 sys.stdout.write("Please respond with 'yes' or 'no' (or 'y' or 'n').\n")
 
+    def confirm_volume_deletion(self):
+        """Exit unless the user types the name of the stack."""
+        stack_name = self.get_stack_name()
+        print(
+            f"WARNING: This permanently deletes all volumes of the production stack {stack_name}, "
+            "including the database. This cannot be undone."
+        )
+        try:
+            answer = input(f"Type the stack name ({stack_name}) to continue: ")
+        except EOFError:  # Not started from a terminal
+            answer = ""
+        if answer.strip() != stack_name:
+            sys.exit("Aborted. Nothing was stopped or deleted.")
+
     def get_latest_remote_version_tag(self, owner, repo) -> str | None:
         url = f"https://api.github.com/repos/{owner}/{repo}/tags"
         response = requests.get(url)

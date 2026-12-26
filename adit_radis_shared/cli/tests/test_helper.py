@@ -1,3 +1,4 @@
+import io
 import os
 from pathlib import Path
 from typing import Any
@@ -104,6 +105,66 @@ def test_compose_up_rejects_variables_in_paths(
 
     assert executed == []
     assert [path.name for path in tmp_path.iterdir()] == [".env"]
+
+
+VOLUME_ARGS = [["-v"], ["--volumes"], ["--volumes=true"], ["-t", "10", "-v"], ["-vt10"]]
+
+
+@pytest.mark.parametrize("extra_args", VOLUME_ARGS)
+def test_compose_down_in_production_deletes_volumes_after_typing_the_stack_name(
+    tmp_path: Path,
+    executed: list[tuple[str, dict[str, Any]]],
+    monkeypatch: pytest.MonkeyPatch,
+    extra_args: list[str],
+):
+    (tmp_path / ".env").write_text("ENVIRONMENT=production\nSTACK_NAME=my_stack\n")
+    monkeypatch.setattr("sys.stdin", io.StringIO("my_stack\n"))
+
+    commands.compose_down(extra_args=extra_args)
+
+    [(cmd, _)] = executed
+    assert cmd.endswith(f"-p my_stack down {' '.join(extra_args)}")
+
+
+@pytest.mark.parametrize("extra_args", VOLUME_ARGS)
+@pytest.mark.parametrize("answer", ["", "\n", "y\n", "yes\n", "other_stack\n"])
+def test_compose_down_in_production_keeps_volumes_without_the_stack_name(
+    tmp_path: Path,
+    executed: list[tuple[str, dict[str, Any]]],
+    monkeypatch: pytest.MonkeyPatch,
+    extra_args: list[str],
+    answer: str,
+):
+    (tmp_path / ".env").write_text("ENVIRONMENT=production\nSTACK_NAME=my_stack\n")
+    monkeypatch.setattr("sys.stdin", io.StringIO(answer))
+
+    with pytest.raises(SystemExit, match="Aborted"):
+        commands.compose_down(extra_args=extra_args)
+
+    assert executed == []
+
+
+@pytest.mark.parametrize(
+    ("environment", "extra_args"),
+    [
+        ("development", ["-v"]),
+        ("production", []),
+        ("production", ["--remove-orphans", "-t", "10", "--rmi", "local"]),
+    ],
+)
+def test_compose_down_does_not_ask_otherwise(
+    tmp_path: Path,
+    executed: list[tuple[str, dict[str, Any]]],
+    monkeypatch: pytest.MonkeyPatch,
+    environment: str,
+    extra_args: list[str],
+):
+    (tmp_path / ".env").write_text(f"ENVIRONMENT={environment}\n")
+    monkeypatch.setattr("sys.stdin", io.StringIO())
+
+    commands.compose_down(extra_args=extra_args)
+
+    assert len(executed) == 1
 
 
 def test_compose_env_is_empty_in_development(tmp_path: Path):

@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -196,12 +197,20 @@ def compose_down(
     Extra arguments are passed through to 'docker compose down', so for instance
     '-- --remove-orphans' also removes containers that belong to the project but are
     absent from the compose files, which Compose otherwise only warns about.
+
+    '-- -v' also deletes the volumes including the database. In production this must be
+    confirmed by typing the name of the stack.
     """
 
     profile = profile or []
     extra_args = extra_args or []
 
     helper = CommandHelper()
+
+    # Also matches combined short options like -vt10
+    deletes_volumes = any(re.match(r"--volumes|-[^-]*v", arg) for arg in extra_args)
+    if deletes_volumes and helper.is_production():
+        helper.confirm_volume_deletion()
 
     cmd = f"{helper.build_compose_cmd(profile)} down"
     cmd = helper.append_extra_args(cmd, extra_args)
