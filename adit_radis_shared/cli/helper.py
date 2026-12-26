@@ -89,15 +89,23 @@ class CommandHelper:
                 quoted_keys.append(match.group(1))
         return quoted_keys
 
-    def capture_cmd(self, cmd: str) -> str:
+    def capture_cmd(self, cmd: str, env: dict[str, str] | None = None) -> str:
         """Capture the output of a shell command.
 
         Args:
             cmd: The command to execute
+            env: Additional environment variables to set for the command.
         Returns:
             The output of the command.
         """
-        result = subprocess.run(cmd, shell=True, capture_output=True, text=True, check=True)
+        result = subprocess.run(
+            cmd,
+            shell=True,
+            capture_output=True,
+            text=True,
+            check=True,
+            env={**os.environ, **(env or {})},
+        )
         return result.stdout
 
     def execute_cmd(
@@ -228,7 +236,7 @@ class CommandHelper:
 
         # Otherwise a folder with that literal name would be created and used
         for key, value in config.items():
-            if key.endswith(("_DIR", "_FILE")) and value and "${" in value:
+            if key.endswith(("_DIR", "_FILE")) and value and "$" in value:
                 sys.exit(
                     f"Found a variable in the path {key} in the .env file. Variables are not "
                     "replaced there. Please write out the path."
@@ -252,15 +260,18 @@ class CommandHelper:
         at any time. Its containers count too, as they outlive the services for a moment
         when the stack is removed.
         """
+        # A DOCKER_HOST in the .env file also applies to Compose, so ask the same server
+        env = self.get_compose_env()
+
         label_filter = f"--filter label=com.docker.stack.namespace={self.get_stack_name()}"
-        if self.capture_cmd(f"docker ps -q {label_filter}").strip():
+        if self.capture_cmd(f"docker ps -q {label_filter}", env).strip():
             return True
 
         # Only a Swarm manager can list services, on other hosts the command fails
-        is_manager = self.capture_cmd("docker info --format '{{.Swarm.ControlAvailable}}'")
+        is_manager = self.capture_cmd("docker info --format '{{.Swarm.ControlAvailable}}'", env)
         if is_manager.strip() != "true":
             return False
-        return bool(self.capture_cmd(f"docker service ls -q {label_filter}").strip())
+        return bool(self.capture_cmd(f"docker service ls -q {label_filter}", env).strip())
 
     def find_running_container_id(self, name: str):
         cmd = "docker ps -q --filter status=running"
@@ -288,9 +299,11 @@ class CommandHelper:
             f"WARNING: This permanently deletes all volumes of the production stack {stack_name}, "
             "including the database. This cannot be undone."
         )
+        if not sys.stdin.isatty():
+            sys.exit("Aborted. This must be confirmed in a terminal.")
         try:
             answer = input(f"Type the stack name ({stack_name}) to continue: ")
-        except EOFError:  # Not started from a terminal
+        except EOFError:  # Ctrl+D
             answer = ""
         if answer.strip() != stack_name:
             sys.exit("Aborted. Nothing was stopped or deleted.")

@@ -95,16 +95,30 @@ def test_compose_commands_in_production_keep_compose_from_reading_the_env_file(
 
 @pytest.mark.parametrize("environment", ["development", "production"])
 @pytest.mark.parametrize("key", ["BACKUP_DIR", "MOUNT_DIR", "SSL_SERVER_CERT_FILE"])
+@pytest.mark.parametrize("variable", ["${FOO}", "$FOO"])
 def test_compose_up_rejects_variables_in_paths(
-    tmp_path: Path, executed: list[tuple[str, dict[str, Any]]], environment: str, key: str
+    tmp_path: Path,
+    executed: list[tuple[str, dict[str, Any]]],
+    environment: str,
+    key: str,
+    variable: str,
 ):
-    (tmp_path / ".env").write_text(f"ENVIRONMENT={environment}\n{key}={tmp_path}/${{FOO}}/bar\n")
+    (tmp_path / ".env").write_text(f"ENVIRONMENT={environment}\n{key}={tmp_path}/{variable}/bar\n")
 
     with pytest.raises(SystemExit, match=key):
         commands.compose_up()
 
     assert executed == []
     assert [path.name for path in tmp_path.iterdir()] == [".env"]
+
+
+class FakeStdin(io.StringIO):
+    def __init__(self, text: str, is_terminal: bool):
+        super().__init__(text)
+        self._is_terminal = is_terminal
+
+    def isatty(self) -> bool:
+        return self._is_terminal
 
 
 VOLUME_ARGS = [
@@ -125,7 +139,7 @@ def test_compose_down_in_production_deletes_volumes_after_typing_the_stack_name(
     extra_args: list[str],
 ):
     (tmp_path / ".env").write_text("ENVIRONMENT=production\nSTACK_NAME=my_stack\n")
-    monkeypatch.setattr("sys.stdin", io.StringIO("my_stack\n"))
+    monkeypatch.setattr("sys.stdin", FakeStdin("my_stack\n", is_terminal=True))
 
     commands.compose_down(extra_args=extra_args)
 
@@ -134,16 +148,28 @@ def test_compose_down_in_production_deletes_volumes_after_typing_the_stack_name(
 
 
 @pytest.mark.parametrize("extra_args", VOLUME_ARGS)
-@pytest.mark.parametrize("answer", ["", "\n", "y\n", "yes\n", "other_stack\n"])
-def test_compose_down_in_production_keeps_volumes_without_the_stack_name(
+@pytest.mark.parametrize(
+    ("answer", "is_terminal"),
+    [
+        ("", True),
+        ("\n", True),
+        ("y\n", True),
+        ("yes\n", True),
+        ("other_stack\n", True),
+        ("", False),
+        ("my_stack\n", False),
+    ],
+)
+def test_compose_down_in_production_keeps_volumes_without_confirmation(
     tmp_path: Path,
     executed: list[tuple[str, dict[str, Any]]],
     monkeypatch: pytest.MonkeyPatch,
     extra_args: list[str],
     answer: str,
+    is_terminal: bool,
 ):
     (tmp_path / ".env").write_text("ENVIRONMENT=production\nSTACK_NAME=my_stack\n")
-    monkeypatch.setattr("sys.stdin", io.StringIO(answer))
+    monkeypatch.setattr("sys.stdin", FakeStdin(answer, is_terminal))
 
     with pytest.raises(SystemExit, match="Aborted"):
         commands.compose_down(extra_args=extra_args)
@@ -214,7 +240,8 @@ def test_is_swarm_stack_running(
     services: str | None,
     expected: bool,
 ):
-    def capture_cmd(self: CommandHelper, cmd: str) -> str:
+    def capture_cmd(self: CommandHelper, cmd: str, env: dict[str, str]) -> str:
+        assert env["DOCKER_HOST"] == "tcp://foo", "Compose uses this server too"
         if cmd.startswith("docker info"):
             return f"{is_manager}\n"
         output = services if cmd.startswith("docker service") else containers
@@ -222,7 +249,9 @@ def test_is_swarm_stack_running(
         assert "label=com.docker.stack.namespace=my_stack" in cmd
         return output
 
-    helper = create_helper_with_env_file(tmp_path, "STACK_NAME=my_stack\n")
+    helper = create_helper_with_env_file(
+        tmp_path, "ENVIRONMENT=production\nSTACK_NAME=my_stack\nDOCKER_HOST=tcp://foo\n"
+    )
     monkeypatch.setattr(CommandHelper, "capture_cmd", capture_cmd)
 
     assert helper.is_swarm_stack_running() is expected
