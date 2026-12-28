@@ -52,8 +52,7 @@ def render(rf: RequestFactory) -> Render:
 
 @pytest.mark.parametrize("path", sorted(COMPONENTS_DIR.glob("*.html")), ids=lambda p: p.stem)
 def test_component_declares_its_attributes(path: Path):
-    # Undeclared attributes fall back to page variables of the same name and are put
-    # unescaped into {{ attrs }}
+    # Undeclared attributes fall back to page variables of the same name
     assert "<c-vars " in path.read_text()
 
 
