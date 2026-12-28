@@ -1,8 +1,11 @@
 from crispy_forms.bootstrap import FieldWithButtons
 from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Div, Field, Hidden, Layout, Submit
+from crispy_forms.layout import Div, Field, Layout, Submit
 from django import forms
 from django.http.request import QueryDict
+from django.template import Context
+from django.utils.html import format_html
+from django.utils.safestring import SafeString
 
 from adit_radis_shared.accounts.models import User
 
@@ -23,6 +26,21 @@ class BroadcastForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["recipients"].widget.attrs["size"] = 10
+
+
+class HiddenParam:
+    """Layout object that renders a request parameter as a hidden input.
+
+    Use it instead of the ``Hidden`` of crispy forms for values that come from a request, as
+    ``Hidden`` treats its value as template source and not as text.
+    """
+
+    def __init__(self, name: str, value: str):
+        self.name = name
+        self.value = value
+
+    def render(self, form: forms.Form, context: Context, **kwargs) -> SafeString:
+        return format_html('<input type="hidden" name="{}" value="{}">', self.name, self.value)
 
 
 class SingleFilterFieldFormHelper(FormHelper):
@@ -62,7 +80,7 @@ class SingleFilterFieldFormHelper(FormHelper):
 
         for key in self.params:
             if key != field_name and key != "page":
-                hidden_fields.append(Hidden(key, self.params.get(key)))
+                hidden_fields.append(HiddenParam(key, self.params.get(key, "")))
 
     def render_layout(self, form: forms.Form, *args, **kwargs):
         if isinstance(form.fields.get(self._field_name), forms.ChoiceField):
