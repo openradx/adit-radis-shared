@@ -1,5 +1,6 @@
 from datetime import UTC
-from typing import cast
+from types import SimpleNamespace
+from typing import Any, cast
 
 from asgiref.sync import sync_to_async
 from django.conf import settings
@@ -12,6 +13,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.views import View
+from django.views.decorators.http import require_POST
 from django.views.generic import ListView
 from django_filters.views import FilterView
 from django_tables2 import SingleTableMixin
@@ -237,10 +239,41 @@ class AsyncExampleClassView(View):
 
 
 class ExampleTableHeadingView(PageSizeSelectMixin, SingleTableMixin, FilterView):
-    model = ExampleJob
+    queryset = ExampleJob.objects.order_by("pk")
     table_class = ExampleJobTable
     filterset_class = ExampleJobFilter
     template_name = "example_app/example_table_heading.html"
+
+
+class ExampleComponentsView(ExampleTableHeadingView):
+    template_name = "example_app/example_components.html"
+
+    def get_context_data(self, **kwargs) -> dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        # Stand-ins for a job and a task that allow every action at once
+        context["job"] = SimpleNamespace(
+            pk=1,
+            name="A `quoted` job",
+            is_verified=False,
+            is_deletable=True,
+            is_cancelable=True,
+            is_resumable=True,
+            is_retriable=True,
+            is_restartable=True,
+        )
+        context["task"] = SimpleNamespace(
+            pk=1,
+            is_deletable=True,
+            is_resettable=True,
+            is_killable=True,
+        )
+        return context
+
+
+@require_POST
+def example_action(request: HttpRequest, pk: int | None = None) -> HttpResponse:
+    messages.info(request, f"Received a POST request to {request.path}")
+    return redirect("example_components")
 
 
 class ExampleCustomPaginationView(PageSizeSelectMixin, ListView):

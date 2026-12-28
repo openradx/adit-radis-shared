@@ -1,0 +1,53 @@
+{# The buttons for everything the user can do with a job in its current state. #}
+{# The URL names must start with the prefix, e.g. batch_query_job_delete for "batch_query". #}
+<c-vars prefix="" :job="None" />
+<div class="d-flex gap-3">
+    {% if user.is_staff and not job.is_verified %}
+        <c-action-button url="{% url prefix|add:'_job_verify' job.pk %}"
+                         confirm="Are you sure you want to verify this job?"
+                         variant="success"
+                         icon="check">
+            Verify Job
+        </c-action-button>
+    {% endif %}
+    {% if job.is_deletable %}
+        <c-action-button url="{% url prefix|add:'_job_delete' job.pk %}"
+                         confirm="Are you sure you want to delete this job?"
+                         variant="danger"
+                         icon="trash">
+            Delete Job
+        </c-action-button>
+    {% endif %}
+    {% if job.is_cancelable %}
+        <c-action-button url="{% url prefix|add:'_job_cancel' job.pk %}"
+                         confirm="Are you sure you want to cancel this job?"
+                         variant="warning"
+                         icon="stop">
+            Cancel Job
+        </c-action-button>
+    {% endif %}
+    {% if job.is_resumable %}
+        <c-action-button url="{% url prefix|add:'_job_resume' job.pk %}"
+                         confirm="Are you sure you want to resume this job?"
+                         variant="secondary"
+                         icon="play">
+            Resume Job
+        </c-action-button>
+    {% endif %}
+    {% if job.is_retriable %}
+        <c-action-button url="{% url prefix|add:'_job_retry' job.pk %}"
+                         confirm="Are you sure you want to retry the failed tasks?"
+                         variant="secondary"
+                         icon="arrow-clockwise">
+            Retry Failed Tasks
+        </c-action-button>
+    {% endif %}
+    {% if user.is_staff and job.is_restartable %}
+        <c-action-button url="{% url prefix|add:'_job_restart' job.pk %}"
+                         confirm="Are you sure you want to restart the entire job?"
+                         variant="warning"
+                         icon="arrow-repeat">
+            Restart Entire Job
+        </c-action-button>
+    {% endif %}
+</div>

@@ -1,0 +1,15 @@
+{# The content of the HTMX dialog in common_layout.html, for a response that targets #htmx-dialog. #}
+{# A static dialog does not close when the user clicks outside of it (see common.js). #}
+<c-vars title="" :static="False" :closable="True" />
+<div class="modal-content" {% if static %}data-dialog-static{% endif %}>
+    <div class="modal-header">
+        <h5 class="modal-title">{{ title }}</h5>
+        {% if closable %}
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                    aria-label="Close"></button>
+        {% endif %}
+    </div>
+    <div class="modal-body">{{ slot }}</div>
+</div>

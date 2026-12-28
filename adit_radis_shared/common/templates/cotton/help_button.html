@@ -1,0 +1,10 @@
+{# Opens the help that the view at the given URL returns as a <c-dialog>. #}
+<c-vars url="" :class="None" />
+{% load bootstrap_icon from common_extras %}
+<button type="button"
+        class="btn btn-info{% if class %} {{ class }}{% endif %}"
+        hx-get="{{ url }}"
+        hx-target="#htmx-dialog">
+    Help
+    {% bootstrap_icon "question-circle" %}
+</button>

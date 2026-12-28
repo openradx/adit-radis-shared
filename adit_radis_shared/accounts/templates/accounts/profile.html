@@ -7,34 +7,27 @@
 {% endblock heading %}
 {% block content %}
     <dl class="row">
-        <dt class="col-sm-3">Username</dt>
-        <dd class="col-sm-9">
+        <c-detail-row label="Username">
             {{ request.user.get_username }}
-        </dd>
-        <dt class="col-sm-3">Email</dt>
-        <dd class="col-sm-9">
+        </c-detail-row>
+        <c-detail-row label="Email">
             {{ request.user.email }}
-        </dd>
-        <dt class="col-sm-3">Full name</dt>
-        <dd class="col-sm-9">
+        </c-detail-row>
+        <c-detail-row label="Full name">
             {{ request.user.get_full_name }}
-        </dd>
-        <dt class="col-sm-3">Phone number</dt>
-        <dd class="col-sm-9">
+        </c-detail-row>
+        <c-detail-row label="Phone number">
             {{ request.user.phone_number }}
-        </dd>
-        <dt class="col-sm-3">Department</dt>
-        <dd class="col-sm-9">
+        </c-detail-row>
+        <c-detail-row label="Department">
             {{ request.user.department }}
-        </dd>
-        <dt class="col-sm-3">Last login</dt>
-        <dd class="col-sm-9">
+        </c-detail-row>
+        <c-detail-row label="Last login">
             {{ request.user.last_login }}
-        </dd>
-        <dt class="col-sm-3">Date joined</dt>
-        <dd class="col-sm-9">
+        </c-detail-row>
+        <c-detail-row label="Date joined">
             {{ request.user.date_joined }}
-        </dd>
+        </c-detail-row>
     </dl>
     <div class="mt-4">{% include "accounts/_active_group_selector.html" %}</div>
     <div class="mt-4">
@@ -42,10 +35,7 @@
         <div class="d-flex gap-2">
             <a class="btn btn-secondary" href="{% url 'auth_password_change' %}">Change Password</a>
             <a class="btn btn-secondary" href="{% url 'token_dashboard' %}">Manage API Tokens</a>
-            <form action="{% url 'auth_logout' %}" method="post">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-secondary">Logout</button>
-            </form>
+            <c-action-button url="{% url 'auth_logout' %}">Logout</c-action-button>
         </div>
     </div>
 {% endblock content %}
