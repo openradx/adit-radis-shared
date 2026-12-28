@@ -214,8 +214,9 @@ token, raw_token = Token.objects.create_token(
 Plain `docker compose` does not find the project, and the compose files require `PROJECT_VERSION`
 (any value will do). Where a command below says `docker compose`, run
 `PROJECT_VERSION=dev docker compose -f docker-compose.base.yml -f docker-compose.dev.yml -p example_project_dev`
-instead. If `.env` sets `STACK_NAME`, as in every worktree, put that name after `-p` instead,
-or you reach the main checkout's stack.
+instead (in production with `docker-compose.prod.yml` and `-p example_project_prod`). If `.env`
+sets `STACK_NAME`, as in every worktree, put that name after `-p`, or you reach the main
+checkout's stack.
 
 ### ActiveGroupMiddleware Errors
 
