@@ -1,0 +1,30 @@
+{# The buttons for everything the user can do with a task in its current state. #}
+{# The URL names must start with the prefix, e.g. batch_query_task_reset for "batch_query". #}
+{# The kill button only shows up in projects whose tasks have an is_killable attribute. #}
+<c-vars prefix="" :task="None" />
+<div class="d-flex gap-3">
+    {% if task.is_deletable %}
+        <c-action-button url="{% url prefix|add:'_task_delete' task.pk %}"
+                         confirm="Are you sure you want to delete this task?"
+                         variant="danger"
+                         icon="trash">
+            Delete Task
+        </c-action-button>
+    {% endif %}
+    {% if task.is_resettable %}
+        <c-action-button url="{% url prefix|add:'_task_reset' task.pk %}"
+                         confirm="Are you sure you want to reset this task?"
+                         variant="warning"
+                         icon="arrow-counterclockwise">
+            Reset Task
+        </c-action-button>
+    {% endif %}
+    {% if user.is_staff and task.is_killable %}
+        <c-action-button url="{% url prefix|add:'_task_kill' task.pk %}"
+                         confirm="Are you sure you want to kill this task?"
+                         variant="danger"
+                         icon="x-lg">
+            Kill Task
+        </c-action-button>
+    {% endif %}
+</div>

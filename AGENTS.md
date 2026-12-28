@@ -53,6 +53,8 @@ uv run cli generate-auth-token       # Generate API authentication token
   - Models: `ProjectSettings`, `AppSettings` (abstract) for system configuration
   - Mixins: `LockedMixin`, `HtmxOnlyMixin`, `RelatedFilterMixin`, `PageSizeSelectMixin`, `RelatedPaginationMixin`
   - Types: `AuthenticatedHttpRequest`, `HtmxHttpRequest`, `AuthenticatedApiRequest`
+  - Cotton components (`templates/cotton/`): headings, pagination, `detail-row`, `action-button`,
+    `dialog`, `help-button`, `job-actions`, `task-actions`, `job-table`
   - `MaintenanceMiddleware` for site-wide maintenance mode with staff bypass
   - Template tags, mail utilities, async helpers, HTMX triggers
 - **cli/**: Typer-based CLI commands for development, testing, and deployment
@@ -135,6 +137,36 @@ If a stack fails because a host port is taken ("port is already allocated", "add
 - **Comments**: only where the code cannot speak for itself; explain *why*, not *what*
 - **No history in comments**: describe the code as it is, not how it changed — that
   belongs in the commit message (docstrings too)
+
+### Templates and Cotton Components
+
+For each piece of markup, the first line that fits decides:
+
+1. **Page skeleton**: `{% extends %}` and `{% block %}`
+2. **Rendered from Python** (HTMX or WebSocket response, crispy layout, mail): a template named
+   `_name.html`, which pages show with `{% include %}`. It may use components
+3. **Takes parameters or is used more than once**: a [Cotton](https://django-cotton.com) component,
+   never `{% include ... with ... %}`
+4. **Splits up one page or layout**: `{% include %}`
+
+Template tags return values, not markup. The exception is `bootstrap_icon`.
+
+Components live in the `templates/cotton/` folder of an app; what both ADIT and RADIS need belongs in
+`adit_radis_shared/common/templates/cotton/`. See them on the example project's Examples page. When
+writing one:
+
+- Declare every attribute and named slot that the component reads, with a default:
+  `<c-vars title="" :job="None" :class="None" />` (djlint rejects `class=""`). An undeclared one falls
+  back to a page variable of the same name
+- Undeclared attributes end up in `{{ attrs }}`. Before django-cotton 2.10, a false `:disabled="flag"`
+  there renders `disabled="False"`, which disables the button
+- Read only `request`, `user` and `csrf_token` from the page, pass everything else as an attribute
+- Use slots, not `{% block %}`: a page can't override a block of a component
+- Pass text whose line breaks are shown (`pre-line`) as an attribute (`:text="report.body"`), as a slot
+  also contains the line breaks of the template
+- Never put a value into inline JavaScript, but into a data attribute (see `action_button.html`)
+- Test it with the `render` fixture in `common/tests/test_components.py`: `from_string()` alone does not
+  compile the Cotton syntax
 
 ## Key Dependencies
 
