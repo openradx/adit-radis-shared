@@ -5,15 +5,18 @@
 current query params as hidden fields.
 """
 
+from html.parser import HTMLParser
+
 import pytest
 from crispy_forms.bootstrap import FieldWithButtons
-from crispy_forms.layout import Hidden
 from django import forms
 from django.http import QueryDict
+from django.template import Context
 
 from adit_radis_shared.accounts.factories import UserFactory
 from adit_radis_shared.common.forms import (
     BroadcastForm,
+    HiddenParam,
     RecipientsField,
     SingleFilterFieldFormHelper,
 )
@@ -68,7 +71,7 @@ def test_single_filter_helper_carries_other_params_as_hidden_fields():
 
     # The hidden-fields container is the second layout entry (a Div).
     hidden_container = helper.layout.fields[1]
-    hidden_names = {f.name for f in hidden_container.fields if isinstance(f, Hidden)}
+    hidden_names = {f.name for f in hidden_container.fields if isinstance(f, HiddenParam)}
 
     # "status" is the active filter field and "page" is explicitly excluded;
     # only the remaining param should be carried over as a hidden input.
@@ -77,9 +80,66 @@ def test_single_filter_helper_carries_other_params_as_hidden_fields():
     assert "page" not in hidden_names
 
 
-def test_single_filter_helper_render_adds_select_class_for_choice_field():
-    from django.template import Context
+class _StatusFilterForm(forms.Form):
+    status = forms.CharField(required=False)
 
+
+class _InputParser(HTMLParser):
+    """Collects the tags of a page and its hidden inputs as the browser would submit them."""
+
+    def __init__(self):
+        super().__init__()
+        self.tags: set[str] = set()
+        self.hidden_inputs: list[tuple[str | None, str | None]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]):
+        self.tags.add(tag)
+        attributes = dict(attrs)
+        if tag == "input" and attributes.get("type") == "hidden":
+            assert set(attributes) == {"type", "name", "value"}
+            self.hidden_inputs.append((attributes["name"], attributes["value"]))
+
+
+def _render_filter(params: QueryDict) -> _InputParser:
+    helper = SingleFilterFieldFormHelper(params, "status")
+    parser = _InputParser()
+    parser.feed(helper.render_layout(_StatusFilterForm(), Context({"secret": "from-context"})))
+    return parser
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '"><script>probe()</script>',
+        "' onfocus='probe()",
+        "{{ 1|add:1 }}",
+        "{{ secret }}",
+        "{% now 'Y' %}",
+        "{% unknown_tag %}",
+        "{{ unclosed|",
+        "&quot;&lt;",
+        "two words",
+    ],
+)
+@pytest.mark.parametrize("position", ["name", "value"])
+def test_single_filter_helper_renders_params_as_plain_text(text: str, position: str):
+    param = (text, "1") if position == "name" else ("owner", text)
+    params = QueryDict(mutable=True)
+    params[param[0]] = param[1]
+
+    page = _render_filter(params)
+
+    assert page.hidden_inputs == [param]
+    assert "script" not in page.tags
+
+
+def test_single_filter_helper_keeps_normal_params():
+    page = _render_filter(QueryDict("all=1&sort=-created_at&per_page=25&status=PE&page=3"))
+
+    assert page.hidden_inputs == [("all", "1"), ("sort", "-created_at"), ("per_page", "25")]
+
+
+def test_single_filter_helper_render_adds_select_class_for_choice_field():
     class _ChoiceFilterForm(forms.Form):
         status = forms.ChoiceField(choices=[("PE", "Pending")], required=False)
 
@@ -94,8 +154,6 @@ def test_single_filter_helper_render_adds_select_class_for_choice_field():
 
 
 def test_single_filter_helper_render_keeps_plain_class_for_char_field():
-    from django.template import Context
-
     class _CharFilterForm(forms.Form):
         status = forms.CharField(required=False)
 
