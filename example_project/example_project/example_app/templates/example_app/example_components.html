@@ -27,6 +27,11 @@
                      icon="trash">
         Delete
     </c-action-button>
+    <h4 class="mt-4">Dialog</h4>
+    <button type="button"
+            class="btn btn-secondary"
+            hx-get="{% url 'example_static_dialog' %}"
+            hx-target="#htmx-dialog">Open static dialog</button>
     <h4 class="mt-4">Job actions</h4>
     <c-job-actions prefix="example" :job="job" />
     <h4 class="mt-4">Task actions</h4>

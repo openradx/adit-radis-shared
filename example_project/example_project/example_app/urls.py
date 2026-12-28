@@ -79,6 +79,11 @@ urlpatterns = [
         TemplateView.as_view(template_name="example_app/_example_components_help.html"),
         name="example_components_help",
     ),
+    path(
+        "examples/components/static-dialog/",
+        TemplateView.as_view(template_name="example_app/_example_static_dialog.html"),
+        name="example_static_dialog",
+    ),
     path("examples/components/action/", example_action, name="example_action"),
     *[
         path(
