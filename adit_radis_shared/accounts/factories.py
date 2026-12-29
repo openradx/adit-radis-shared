@@ -55,4 +55,4 @@ class GroupFactory(BaseDjangoModelFactory[Group]):
         model = Group
         django_get_or_create = ("name",)
 
-    name = factory.Faker("company")
+    name = factory.Sequence(lambda n: f"group_{n}")
