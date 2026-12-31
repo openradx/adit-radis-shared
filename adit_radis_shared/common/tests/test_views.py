@@ -31,6 +31,13 @@ def test_home_view_renders_announcement_in_context(client: Client):
 
 
 @pytest.mark.django_db
+def test_navbar_shows_the_favicon_of_the_project(client: Client):
+    response = client.get(reverse("home"))
+
+    assertContains(response, f'<img src="{static("favicon/favicon.png")}"')
+
+
+@pytest.mark.django_db
 def test_footer_shows_the_openradx_logo(client: Client):
     response = client.get(reverse("home"))
 
