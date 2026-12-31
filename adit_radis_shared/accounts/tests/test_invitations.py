@@ -313,6 +313,19 @@ def test_signup_ignores_a_submitted_email(client: Client):
 
 
 @pytest.mark.django_db
+def test_signup_ignores_an_email_in_the_address(client: Client):
+    invitation = Invitation.objects.create(email="new.user@example.org")
+    client.get(accept_url(invitation))
+
+    # allauth takes the initial email address from the query string
+    client.post(reverse("account_signup") + "?email=someone.else@example.org", SIGNUP_DATA)
+
+    user = User.objects.get(username="invited")
+    assert user.email == "new.user@example.org"
+    assert EmailAddress.objects.get(user=user).email == "new.user@example.org"
+
+
+@pytest.mark.django_db
 def test_invitation_cannot_be_used_twice(client: Client):
     invitation = Invitation.objects.create(email="new.user@example.org")
     client.get(accept_url(invitation))
