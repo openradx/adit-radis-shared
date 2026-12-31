@@ -1,0 +1,9 @@
+{# The errors that no form field shows: those of the form itself and of its hidden fields. #}
+<c-vars :form="None" />
+{% with errors=form.get_context.errors %}
+    {% if errors %}
+        <div class="alert alert-danger" role="alert">
+            {% for error in errors %}<div>{{ error }}</div>{% endfor %}
+        </div>
+    {% endif %}
+{% endwith %}

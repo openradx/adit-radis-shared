@@ -1,5 +1,3 @@
-from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Div, Field, Layout, Submit
 from django import forms
 
 from adit_radis_shared.accounts.models import User
@@ -29,25 +27,6 @@ class GenerateTokenForm(forms.ModelForm):
             expiry_times = expiry_times + ((0, "Never"),)
 
         self.fields["expiry_time"] = forms.ChoiceField(choices=expiry_times, label="Expiry Time")
-
-        self.fields["description"].widget.attrs["placeholder"] = "Optional"
-
-        self.helper = FormHelper(self)
-        self.helper.form_id = "generate_token_form"
-        self.helper.add_input(Submit("save", "Generate Token"))
-        self.helper.layout = Layout(
-            Div(
-                Div(
-                    Field("expiry_time"),
-                    css_class="col-3",
-                ),
-                Div(
-                    Field("description"),
-                    css_class="col-9",
-                ),
-                css_class="row",
-            ),
-        )
 
     def clean_expiry_time(self):
         expiry_time = self.cleaned_data["expiry_time"]

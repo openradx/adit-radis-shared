@@ -1,5 +1,4 @@
 {% extends "accounts/accounts_layout.html" %}
-{% load crispy from crispy_forms_tags %}
 {% block title %}
     Sign Up
 {% endblock title %}
@@ -10,7 +9,7 @@
     <p>You have been invited to {{ request.site.name }}. Please fill out the form to create your account.</p>
     <form method="post" action="{% url 'account_signup' %}">
         {% csrf_token %}
-        {{ form|crispy }}
+        <c-form-fields :form="form" />
         {{ redirect_field }}
         <input type="submit" class="btn btn-primary" value="Sign Up" />
     </form>

@@ -48,11 +48,14 @@ uv run cli generate-auth-token       # Generate API authentication token
 ### Django Apps (`adit_radis_shared/`)
 
 - **accounts/**: Custom User model extending AbstractUser with `phone_number`, `department`, `preferences` (JSON), and `active_group` fields. Provides `ActiveGroupMiddleware` for group context switching in multi-organization setups.
-- **token_authentication/**: REST API token auth with bcrypt-hashed storage (never plaintext). Tokens have `token_hashed`, `fraction` (4-char preview), `description`, `expires`, `last_used` fields. Uses `RestTokenAuthentication` class for DRF views.
+- **token_authentication/**: REST API token auth with hashed storage (Django's default password hasher with a fixed salt, never plaintext). Tokens have `token_hashed`, `fraction` (4-char preview), `description`, `expires`, `last_used` fields. Uses `RestTokenAuthentication` class for DRF views.
 - **common/**: Shared utilities including:
   - Models: `ProjectSettings`, `AppSettings` (abstract) for system configuration
   - Mixins: `LockedMixin`, `HtmxOnlyMixin`, `RelatedFilterMixin`, `PageSizeSelectMixin`, `RelatedPaginationMixin`
   - Types: `AuthenticatedHttpRequest`, `HtmxHttpRequest`, `AuthenticatedApiRequest`
+  - Cotton components (`templates/cotton/`): headings, pagination, `detail-row`, `action-button`,
+    `dialog`, `help-button`, `job-actions`, `task-actions`, `job-table`, `form-field`, `form-fields`,
+    `form-control`, `form-errors`, `filter-form`
   - `MaintenanceMiddleware` for site-wide maintenance mode with staff bypass
   - Template tags, mail utilities, async helpers, HTMX triggers
 - **cli/**: Typer-based CLI commands for development, testing, and deployment
@@ -67,7 +70,7 @@ uv run cli generate-auth-token       # Generate API authentication token
 
 **Token** (`token_authentication/models.py`):
 
-- `token_hashed`: Bcrypt hash of the token (unique)
+- `token_hashed`: Hash of the token (unique)
 - `fraction`: First 4 characters for identification without exposing full token
 - `expires`: Optional expiration datetime
 - `last_used`: Tracks token usage for auditing
@@ -80,7 +83,9 @@ uv run cli generate-auth-token       # Generate API authentication token
 
 ### Docker Services
 
+- **init**: One-shot bootstrap (`migrate`, superuser, in dev also example data) after `postgres` is healthy; the other app services wait until it succeeded (`depends_on`)
 - **web**: Django dev server with Daphne (port 8000)
+- **proxy**: Only in production: Caddy on 80/443, terminates TLS and balances the web replicas (`caddy/Caddyfile`)
 - **worker**: Procrastinate background task processor
 - **postgres**: PostgreSQL 17 database (port 5432)
 
@@ -101,9 +106,6 @@ uv run cli generate-auth-token       # Generate API authentication token
 
 # Background tasks
 ./manage.py bg_worker                 # Start Procrastinate worker
-
-# Utilities
-./manage.py copy_statics              # Sync JS libraries to static folder
 ```
 
 ## Environment Variables
@@ -112,11 +114,12 @@ Key variables in `.env` (see `example.env`):
 
 - `ENVIRONMENT`: `development` or `production`
 - `DJANGO_SECRET_KEY`: Cryptographic signing key
-- `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`: Database connection
-- `POSTGRES_USER`, `POSTGRES_PASSWORD`: Database credentials
+- `POSTGRES_PASSWORD`: Database password (production only)
+- `POSTGRES_DEV_PORT`: Host port of the development database
+- `TOKEN_AUTHENTICATION_SALT`: Salt for hashing API tokens (changing it invalidates all existing tokens)
 - `DJANGO_ALLOWED_HOSTS`: Comma-separated allowed hosts
 - `DJANGO_CSRF_TRUSTED_ORIGINS`: Trusted origins for CSRF
-- `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`: Initial superuser
+- `SUPERUSER_USERNAME`, `SUPERUSER_EMAIL`, `SUPERUSER_PASSWORD`, `SUPERUSER_AUTH_TOKEN`: Superuser created by `create_superuser`
 - `DJANGO_SERVER_EMAIL`, `DJANGO_EMAIL_URL`, `DJANGO_ADMIN_EMAIL`, `SUPPORT_EMAIL`: Sender, SMTP URL (production only; dev logs mails to the console), error recipient, support contact
 
 ## Git Worktrees
@@ -130,11 +133,48 @@ If a stack fails because a host port is taken ("port is already allocated", "add
 - **Style Guide**: Google Python Style Guide
 - **Line Length**: 100 characters (Ruff), 120 for templates (djlint)
 - **Type Checking**: pyright in basic mode
-- **Linting**: Ruff with E, F, I, DJ rules
+- **Linting**: Ruff with E, F, I, DJ, UP rules
 - **Import Order**: isort with first-party: `["adit_radis_shared", "example_project"]`
 - **Comments**: only where the code cannot speak for itself; explain *why*, not *what*
 - **No history in comments**: describe the code as it is, not how it changed — that
   belongs in the commit message (docstrings too)
+
+### Templates and Cotton Components
+
+For each piece of markup, the first line that fits decides:
+
+1. **Page skeleton**: `{% extends %}` and `{% block %}`
+2. **Rendered from Python** (HTMX or WebSocket response, mail): a template named
+   `_name.html`, which pages show with `{% include %}`. It may use components
+3. **Takes parameters or is used more than once**: a [Cotton](https://django-cotton.com) component,
+   never `{% include ... with ... %}`
+4. **Splits up one page or layout**: `{% include %}`
+
+Template tags return values, not markup. The exception is `bootstrap_icon`.
+
+Lay out a form in its template, with `<c-form-fields :form="form" />` for all fields below each other or
+`<c-form-errors>` and one `<c-form-field>` per field for anything else. `<c-form-control>` is the control
+of a field alone, for example inside an input group. CSS classes, placeholders, and Alpine and HTMX
+attributes belong there, too, not into the Python form. To filter a table by one field, use
+`<c-table-heading title="Tasks" :filter-field="filter.form.status" />` and set `strict = False` in the
+view, as an invalid filter then falls back to the default with a notice above the table.
+
+Components live in the `templates/cotton/` folder of an app; what both ADIT and RADIS need belongs in
+`adit_radis_shared/common/templates/cotton/`. See them on the example project's Examples page. When
+writing one:
+
+- Declare every attribute and named slot that the component reads, with a default:
+  `<c-vars title="" :job="None" :class="None" />` (djlint rejects `class=""`). An undeclared one falls
+  back to a page variable of the same name
+- Undeclared attributes end up in `{{ attrs }}`. Before django-cotton 2.10, a false `:disabled="flag"`
+  there renders `disabled="False"`, which disables the button
+- Read only `request`, `user` and `csrf_token` from the page, pass everything else as an attribute
+- Use slots, not `{% block %}`: a page can't override a block of a component
+- Pass text whose line breaks are shown (`pre-line`) as an attribute (`:text="report.body"`), as a slot
+  also contains the line breaks of the template
+- Never put a value into inline JavaScript, but into a data attribute (see `action_button.html`)
+- Test it with the `render` fixture in `common/tests/test_components.py`: `from_string()` alone does not
+  compile the Cotton syntax
 
 ## Key Dependencies
 
@@ -142,7 +182,6 @@ If a stack fails because a host port is taken ("port is already allocated", "add
 - **Daphne**: ASGI server for Channels
 - **Procrastinate**: PostgreSQL-backed async task queue
 - **django-cotton**: Component-based templating
-- **Crispy Forms + Bootstrap5**: Form styling
 - **django-htmx**: HTMX integration helpers
 
 ## Testing
@@ -159,13 +198,33 @@ If a stack fails because a host port is taken ("port is already allocated", "add
 - `in_memory_app`: In-memory Procrastinate connector for task queue testing
 - `migrator_ext`: Extended migrator with Procrastinate table cleanup
 
+## Pull Requests
+
+- Before opening a pull request with a larger change, run a structured code review of the whole
+  diff (in Claude Code: `/code-review`). Larger means anything that changes behaviour beyond a
+  few obvious lines. In doubt, review.
+- Add a security review (`/security-review`), whatever the size, if the change touches
+  accounts, groups, token authentication, middleware, the generation of secrets and certificates or
+  other secrets, or adds a third-party component. ADIT and RADIS both inherit what is wrong here.
+- Fix what the reviews find, or say why not. Minor findings count too if the fix is cheap.
+- Every commit after the review is reviewed too, also before the pull request is open, but only
+  for what it changed. Run `/code-review <first>^..<last>` if it changes behaviour beyond a few
+  obvious lines, or a prompt or an instruction for agents beyond a typo. Otherwise read the diff;
+  in doubt, run the review. For a merge with conflicts, review the output of
+  `git show --remerge-diff <merge>`. If a commit touches what the security review is for, also run
+  `/security-review`, which always reads the whole branch as committed. Do this unasked, before
+  you report the work as done, and say which you did.
+- The description says what each review found, what was done about it, and what was not tested.
+
 ## API Examples
 
 ### Token Authentication in DRF Views
 
 ```python
+from rest_framework.response import Response
 from rest_framework.views import APIView
-from adit_radis_shared.token_authentication.authentication import RestTokenAuthentication
+
+from adit_radis_shared.token_authentication.auth import RestTokenAuthentication
 
 class MyAPIView(APIView):
     authentication_classes = [RestTokenAuthentication]
@@ -190,6 +249,13 @@ token, raw_token = Token.objects.create_token(
 ```
 
 ## Troubleshooting
+
+Plain `docker compose` does not find the project, and the compose files require `PROJECT_VERSION`
+(any value will do). Where a command below says `docker compose`, run
+`PROJECT_VERSION=dev docker compose -f docker-compose.base.yml -f docker-compose.dev.yml -p example_project_dev`
+instead (in production with `docker-compose.prod.yml` and `-p example_project_prod`). If `.env`
+sets `STACK_NAME`, as in every worktree, put that name after `-p`, or you reach the main
+checkout's stack.
 
 ### ActiveGroupMiddleware Errors
 

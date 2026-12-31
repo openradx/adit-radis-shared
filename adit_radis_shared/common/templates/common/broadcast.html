@@ -1,5 +1,4 @@
 {% extends "common/common_layout.html" %}
-{% load crispy from crispy_forms_tags %}
 {% block title %}
     Broadcast Email
 {% endblock title %}
@@ -10,7 +9,10 @@
     <p>Send an email to the selected users.</p>
     <form action="{% url 'broadcast' %}" method="post">
         {% csrf_token %}
-        {{ form|crispy }}
+        <c-form-errors :form="form" />
+        <c-form-field :field="form.recipients" size="10" />
+        <c-form-field :field="form.subject" />
+        <c-form-field :field="form.message" />
         <input type="submit" name="send" value="Send" class="btn btn-primary" />
     </form>
 {% endblock content %}

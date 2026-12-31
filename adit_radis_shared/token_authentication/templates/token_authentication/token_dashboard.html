@@ -1,5 +1,4 @@
 {% extends "token_authentication/token_authentication_layout.html" %}
-{% load crispy from crispy_forms_tags %}
 {% load bootstrap_icon from common_extras %}
 {% block title %}
     Authentication Tokens
@@ -7,13 +6,7 @@
 {% block heading %}
     <c-page-heading title="Authentication Tokens">
         <c-slot name="left">
-            <button type="button"
-                    class="btn btn-sm btn-info align-baseline"
-                    hx-get="{% url 'token_authentication_help' %}"
-                    hx-target="#htmx-dialog">
-                Help
-                {% bootstrap_icon "question-circle" %}
-            </button>
+            <c-help-button url="{% url 'token_authentication_help' %}" class="btn-sm" />
         </c-slot>
     </c-page-heading>
 {% endblock heading %}
@@ -63,10 +56,11 @@
                             <td>{{ token.expires|default_if_none:"Never" }}</td>
                             <td>{{ token.last_used|default_if_none:"Never" }}</td>
                             <td>
-                                <form action="{% url 'delete_token' token.pk %}" method="post">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-danger btn-sm" aria-label="Delete token">{% bootstrap_icon "trash" %}</button>
-                                </form>
+                                <c-action-button url="{% url 'delete_token' token.pk %}"
+                                                 variant="danger"
+                                                 class="btn-sm"
+                                                 icon="trash"
+                                                 aria-label="Delete token" />
                             </td>
                         </tr>
                     {% endfor %}
@@ -81,7 +75,16 @@
         <h4>Generate New Token</h4>
         <form action="{% url 'token_dashboard' %}" method="post">
             {% csrf_token %}
-            {% crispy form %}
+            <c-form-errors :form="form" />
+            <div class="row">
+                <div class="col-3">
+                    <c-form-field :field="form.expiry_time" />
+                </div>
+                <div class="col-9">
+                    <c-form-field :field="form.description" placeholder="Optional" />
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Generate Token</button>
         </form>
     </div>
 {% endblock content %}

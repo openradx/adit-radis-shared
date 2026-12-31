@@ -1,9 +1,18 @@
+{% load static from static %}
 <div class="container mb-3">
     <div class="row">
-        <div class="col text-end">
-            © OpenRadX,
-            <a href="{{ project_url }}" target="_blank">{{ request.site.name }}</a>
-            v{{ project_version }}
+        <div class="col d-flex flex-wrap justify-content-end align-items-center gap-2">
+            <a class="d-inline-flex align-items-center gap-1"
+               href="https://github.com/openradx"
+               target="_blank">
+                <img src="{% static 'common/openradx.svg' %}"
+                     alt=""
+                     width="20"
+                     height="20" />
+                © OpenRadX
+            </a>
+            <span>·</span>
+            <span><a href="{{ project_url }}" target="_blank">{{ request.site.name }}</a> v{{ project_version }}</span>
         </div>
     </div>
 </div>

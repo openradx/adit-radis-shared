@@ -1,0 +1,18 @@
+{# A button that sends a POST request, optionally only after the user confirmed it. #}
+{# The question is read from a data attribute, as a name in it could break an inline script. #}
+{# Other attributes, such as aria-label, end up on the button. #}
+<c-vars url="" confirm="" variant="secondary" icon="" :class="None" />
+{% load bootstrap_icon from common_extras %}
+<form action="{{ url }}"
+      method="post"
+      {% if confirm %}data-confirm="{{ confirm }}" onsubmit="return confirm(this.dataset.confirm)"{% endif %}>
+    {% csrf_token %}
+    <button type="submit"
+            class="btn btn-{{ variant }}{% if class %} {{ class }}{% endif %}"
+            {{ attrs }}>
+        {% if icon %}
+            {% bootstrap_icon icon %}
+        {% endif %}
+        {{ slot }}
+    </button>
+</form>
