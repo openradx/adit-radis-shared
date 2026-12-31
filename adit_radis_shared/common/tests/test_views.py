@@ -5,6 +5,8 @@ templates are all exercised together.
 """
 
 import pytest
+from django.contrib.staticfiles import finders
+from django.templatetags.static import static
 from django.test import Client
 from django.urls import reverse
 from pytest_django.asserts import assertContains
@@ -26,6 +28,15 @@ def test_home_view_renders_announcement_in_context(client: Client):
 
     assert response.status_code == 200
     assert response.context["announcement"] == "Scheduled downtime tonight"
+
+
+@pytest.mark.django_db
+def test_footer_shows_the_openradx_logo(client: Client):
+    response = client.get(reverse("home"))
+
+    assertContains(response, 'href="https://github.com/openradx"')
+    assertContains(response, static("common/openradx.svg"))
+    assert finders.find("common/openradx.svg")
 
 
 # --- BaseUpdatePreferencesView ----------------------------------------------
