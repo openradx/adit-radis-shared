@@ -1,0 +1,44 @@
+{# A form field with its label, help text and errors. #}
+{# Other attributes, such as small or placeholder, are passed on to <c-form-control>. #}
+{# Without show-label the page has to label the control itself. #}
+{# The slot append is for buttons that are attached to the control. #}
+{# The slot details follows the last error on the same line, for example a link to more about it. #}
+<c-vars :field="None"
+        :show-label="True"
+        :show-errors="True"
+        append=""
+        details="" />
+{% load control_type from common_extras %}
+{% if field.is_hidden %}
+    <c-form-control :field="field" :attrs="attrs" />
+{% else %}
+    {% with type=field|control_type %}
+        <div class="mb-3{% if type == 'checkbox' %} form-check{% endif %}">
+            {% if type == "checkbox" %}<c-form-control :field="field" :attrs="attrs" />{% endif %}
+            {% if field.label and show_label %}
+                <label for="{{ attrs.id|default:field.id_for_label }}"
+                       class="{% if type == 'checkbox' %}form-check-label{% else %}form-label{% endif %}">
+                    {{ field.label }}{% if field.field.required %}<span aria-hidden="true">*</span>{% endif %}
+                </label>
+            {% endif %}
+            {# In an input group, an invalid control only shows errors within that group #}
+            {% if append %}
+                <div class="input-group{% if field.errors %} has-validation{% endif %}">
+            {% endif %}
+            {% if type != "checkbox" %}<c-form-control :field="field" :attrs="attrs" />{% endif %}
+            {{ append }}
+            {# Django refers to these two IDs in the aria-describedby of the control #}
+            {% if field.errors and show_errors %}
+                <div {% if field.auto_id %}id="{{ field.auto_id }}_error"{% endif %}
+                     class="invalid-feedback fw-bold">
+                    {% for error in field.errors %}<div>{{ error }}{% if forloop.last %} {{ details }}{% endif %}</div>{% endfor %}
+                </div>
+            {% endif %}
+            {% if append %}</div>{% endif %}
+            {% if field.help_text %}
+                <div {% if field.auto_id %}id="{{ field.auto_id }}_helptext"{% endif %}
+                     class="form-text">{{ field.help_text|safe }}</div>
+            {% endif %}
+        </div>
+    {% endwith %}
+{% endif %}

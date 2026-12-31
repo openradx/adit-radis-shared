@@ -66,8 +66,6 @@ INSTALLED_APPS = [
     "dbbackup",
     "loginas",
     "django_cotton.apps.SimpleAppConfig",
-    "crispy_forms",
-    "crispy_bootstrap5",
     "django_htmx",
     "django_tables2",
     "rest_framework",
@@ -225,10 +223,6 @@ TIME_ZONE = env.str("TIME_ZONE", default="UTC")
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.0/howto/static-files/
 STATIC_URL = "static/"
-
-# For crispy forms
-CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
-CRISPY_TEMPLATE_PACK = "bootstrap5"
 
 # django-templates2
 DJANGO_TABLES2_TEMPLATE = "common/_django_tables2.html"

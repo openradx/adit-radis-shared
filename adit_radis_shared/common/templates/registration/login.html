@@ -1,5 +1,4 @@
 {% extends "registration/registration_base.html" %}
-{% load crispy from crispy_forms_tags %}
 {% block title %}
     Login
 {% endblock title %}
@@ -21,7 +20,7 @@
     <p>
         <form method="post" action="">
             {% csrf_token %}
-            {{ form|crispy }}
+            <c-form-fields :form="form" />
             <input type="submit" class="btn btn-primary" value="Log In" />
             <input type="hidden" name="next" value="{{ next }}" />
         </form>

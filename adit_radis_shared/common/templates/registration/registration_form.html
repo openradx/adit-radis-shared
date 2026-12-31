@@ -1,5 +1,4 @@
 {% extends "registration/registration_base.html" %}
-{% load crispy from crispy_forms_tags %}
 {% block title %}
     Account Registration
 {% endblock title %}
@@ -7,7 +6,11 @@
     <c-page-heading title="Account Registration" />
 {% endblock heading %}
 {% block content %}
-    <p>{% crispy form %}</p>
+    <form method="post">
+        {% csrf_token %}
+        <c-form-fields :form="form" />
+        <button type="submit" class="btn btn-primary">Register</button>
+    </form>
 {% endblock content %}
 {% comment %}
 **registration/registration_form.html**

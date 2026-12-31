@@ -54,7 +54,8 @@ uv run cli generate-auth-token       # Generate API authentication token
   - Mixins: `LockedMixin`, `HtmxOnlyMixin`, `RelatedFilterMixin`, `PageSizeSelectMixin`, `RelatedPaginationMixin`
   - Types: `AuthenticatedHttpRequest`, `HtmxHttpRequest`, `AuthenticatedApiRequest`
   - Cotton components (`templates/cotton/`): headings, pagination, `detail-row`, `action-button`,
-    `dialog`, `help-button`, `job-actions`, `task-actions`, `job-table`
+    `dialog`, `help-button`, `job-actions`, `task-actions`, `job-table`, `form-field`, `form-fields`,
+    `form-control`, `form-errors`, `filter-form`
   - `MaintenanceMiddleware` for site-wide maintenance mode with staff bypass
   - Template tags, mail utilities, async helpers, HTMX triggers
 - **cli/**: Typer-based CLI commands for development, testing, and deployment
@@ -143,13 +144,20 @@ If a stack fails because a host port is taken ("port is already allocated", "add
 For each piece of markup, the first line that fits decides:
 
 1. **Page skeleton**: `{% extends %}` and `{% block %}`
-2. **Rendered from Python** (HTMX or WebSocket response, crispy layout, mail): a template named
+2. **Rendered from Python** (HTMX or WebSocket response, mail): a template named
    `_name.html`, which pages show with `{% include %}`. It may use components
 3. **Takes parameters or is used more than once**: a [Cotton](https://django-cotton.com) component,
    never `{% include ... with ... %}`
 4. **Splits up one page or layout**: `{% include %}`
 
 Template tags return values, not markup. The exception is `bootstrap_icon`.
+
+Lay out a form in its template, with `<c-form-fields :form="form" />` for all fields below each other or
+`<c-form-errors>` and one `<c-form-field>` per field for anything else. `<c-form-control>` is the control
+of a field alone, for example inside an input group. CSS classes, placeholders, and Alpine and HTMX
+attributes belong there, too, not into the Python form. To filter a table by one field, use
+`<c-table-heading title="Tasks" :filter-field="filter.form.status" />` and set `strict = False` in the
+view, as an invalid filter then falls back to the default with a notice above the table.
 
 Components live in the `templates/cotton/` folder of an app; what both ADIT and RADIS need belongs in
 `adit_radis_shared/common/templates/cotton/`. See them on the example project's Examples page. When
@@ -174,7 +182,6 @@ writing one:
 - **Daphne**: ASGI server for Channels
 - **Procrastinate**: PostgreSQL-backed async task queue
 - **django-cotton**: Component-based templating
-- **Crispy Forms + Bootstrap5**: Form styling
 - **django-htmx**: HTMX integration helpers
 
 ## Testing

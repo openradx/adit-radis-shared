@@ -24,7 +24,7 @@ from adit_radis_shared.common.site import THEME_PREFERENCE_KEY
 from adit_radis_shared.common.views import BaseHomeView, BaseUpdatePreferencesView
 
 from .filters import ExampleJobFilter
-from .forms import DateDemoForm
+from .forms import ComponentsForm, DateDemoForm
 from .models import ExampleJob
 from .tables import ExampleJobTable
 from .tasks import example_task
@@ -242,6 +242,7 @@ class ExampleTableHeadingView(PageSizeSelectMixin, SingleTableMixin, FilterView)
     queryset = ExampleJob.objects.order_by("pk")
     table_class = ExampleJobTable
     filterset_class = ExampleJobFilter
+    strict = False
     template_name = "example_app/example_table_heading.html"
 
 
@@ -267,6 +268,8 @@ class ExampleComponentsView(ExampleTableHeadingView):
             is_resettable=True,
             is_killable=True,
         )
+        # Without a name, so that the errors show up, too
+        context["form"] = ComponentsForm({"priority": "high"})
         return context
 
 

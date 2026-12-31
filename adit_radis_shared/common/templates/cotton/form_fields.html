@@ -1,0 +1,4 @@
+{# All fields of a form below each other. Use <c-form-errors> and <c-form-field> for another layout. #}
+<c-vars :form="None" />
+<c-form-errors :form="form" />
+{% for field in form %}<c-form-field :field="field" />{% endfor %}
