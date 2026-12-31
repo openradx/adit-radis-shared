@@ -47,9 +47,10 @@ class InvitationSignupForm(SignupForm):
         invitation = get_invitation(context.request)
         assert invitation
         self.invitation: Invitation = invitation
-        email_field = self.fields["email"]
-        email_field.disabled = True
-        email_field.initial = self.invitation.email
+        self.fields["email"].disabled = True
+        # Not on the field: the initial data of the form comes first, and allauth fills it
+        # with the email address in the query string.
+        self.initial["email"] = self.invitation.email
         self.order_fields(
             [
                 "email",
