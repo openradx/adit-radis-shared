@@ -23,7 +23,7 @@ def test_dev_ports_reads_the_published_host_ports(tmp_path: Path):
         "      - ${WEB_DEV_PORT:-8000}:8000\n"
         "      - ${REMOTE_DEBUGGING_PORT:-5678}:${REMOTE_DEBUGGING_PORT:-5678}\n"
         "    command: >\n"
-        "      wait-for-it -s postgres.local:5432 -t ${WAIT_POSTGRES_TIMEOUT:-180}\n"
+        "      ./manage.py runserver 0.0.0.0:${INTERNAL_PORT:-8000}\n"
         "  orthanc1:\n"
         "    ports:\n"
         '      - "${ORTHANC1_DEV_PORT:-7501}:7501"\n'

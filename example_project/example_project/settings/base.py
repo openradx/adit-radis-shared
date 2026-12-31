@@ -65,9 +65,6 @@ INSTALLED_APPS = [
     "dbbackup",
     "loginas",
     "django_cotton.apps.SimpleAppConfig",
-    "block_fragments.apps.SimpleAppConfig",
-    "crispy_forms",
-    "crispy_bootstrap5",
     "django_htmx",
     "django_tables2",
     "rest_framework",
@@ -82,6 +79,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -105,16 +103,11 @@ TEMPLATES = [
         "OPTIONS": {
             "loaders": [
                 (
-                    "block_fragments.loader.Loader",
+                    "django.template.loaders.cached.Loader",
                     [
-                        (
-                            "django.template.loaders.cached.Loader",
-                            [
-                                "django_cotton.cotton_loader.Loader",
-                                "django.template.loaders.filesystem.Loader",
-                                "django.template.loaders.app_directories.Loader",
-                            ],
-                        )
+                        "django_cotton.cotton_loader.Loader",
+                        "django.template.loaders.filesystem.Loader",
+                        "django.template.loaders.app_directories.Loader",
                     ],
                 )
             ],
@@ -276,10 +269,6 @@ TIME_ZONE = env.str("TIME_ZONE", default="UTC")
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.0/howto/static-files/
 STATIC_URL = "static/"
-
-# For crispy forms
-CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
-CRISPY_TEMPLATE_PACK = "bootstrap5"
 
 # django-templates2
 DJANGO_TABLES2_TEMPLATE = "common/_django_tables2.html"

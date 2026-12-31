@@ -45,7 +45,7 @@ class Command(BaseCommand):
                 group_name = PREDEFINED_GROUPS[i]
                 group = GroupFactory.create(name=group_name)
             else:
-                group = GroupFactory.create()
+                group = GroupFactory.create(name=fake.unique.company())
             groups.append(group)
 
         superusers = list(User.objects.filter(is_superuser=True))

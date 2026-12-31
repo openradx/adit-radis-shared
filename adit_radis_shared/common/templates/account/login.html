@@ -1,5 +1,4 @@
 {% extends "accounts/accounts_layout.html" %}
-{% load crispy from crispy_forms_tags %}
 {% load socialaccount %}
 {% block title %}
     Login
@@ -10,7 +9,7 @@
 {% block content %}
     <form method="post" action="{% url 'account_login' %}">
         {% csrf_token %}
-        {{ form|crispy }}
+        <c-form-fields :form="form" />
         {{ redirect_field }}
         <input type="submit" class="btn btn-primary" value="Log In" />
     </form>
@@ -18,13 +17,13 @@
     {% if socialaccount_providers %}
         <hr />
         {% for provider in socialaccount_providers %}
-            {# A form that posts: allauth answers a plain link with a page of its own that asks to continue. #}
-            <form method="post"
-                  class="mb-3"
-                  action="{% provider_login_url provider process='login' %}">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-outline-primary">Log in with {{ provider.name }}</button>
-            </form>
+            {# The button posts: allauth answers a plain link with a page of its own that asks to continue. #}
+            <div class="mb-3">
+                <c-action-button url="{% provider_login_url provider process='login' %}"
+                                 variant="outline-primary">
+                    Log in with {{ provider.name }}
+                </c-action-button>
+            </div>
         {% endfor %}
     {% endif %}
     <hr />

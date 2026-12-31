@@ -7,6 +7,7 @@ example_project URL configuration, plus the unauthenticated CheckAuthView.
 import pytest
 from django.test import Client
 from django.urls import reverse
+from pytest_django.asserts import assertContains
 
 from adit_radis_shared.accounts.factories import AdminUserFactory, UserFactory
 from adit_radis_shared.common.utils.testing_helpers import (
@@ -111,6 +112,16 @@ def test_dashboard_allows_never_expiring_with_permission(client: Client):
     assert response.status_code == 200
     token = Token.objects.get(owner=user, description="forever")
     assert token.expires is None
+
+
+@pytest.mark.django_db
+def test_dashboard_shows_the_errors_of_the_form(client: Client):
+    client.force_login(_user_with_token_perms())
+
+    response = client.post(reverse("token_dashboard"), {"description": "x" * 200})
+
+    assertContains(response, 'id="id_expiry_time_error"')
+    assertContains(response, 'id="id_description_error"')
 
 
 # --- DeleteTokenView --------------------------------------------------------

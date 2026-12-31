@@ -1,0 +1,15 @@
+{# A table of jobs with a filter for their status. Staff can switch to the jobs of all users, see the "all" parameter. #}
+<c-vars :table="None" :filter="None" />
+{% load render_table from django_tables2 %}
+<c-table-heading :filter-field="filter.form.status" />
+{% render_table table %}
+{# The other list may have fewer pages, so start on its first one #}
+{% if user.is_staff %}
+    <div class="d-flex">
+        {% if request.GET.all %}
+            <a class="btn btn-secondary" href="{% querystring all=None page=None %}">Show only my jobs</a>
+        {% else %}
+            <a class="btn btn-secondary" href="{% querystring all='1' page=None %}">Show jobs of all users</a>
+        {% endif %}
+    </div>
+{% endif %}

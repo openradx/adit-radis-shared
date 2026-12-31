@@ -1,5 +1,4 @@
 {% extends "accounts/accounts_layout.html" %}
-{% load crispy from crispy_forms_tags %}
 {% block title %}
     Invitations
 {% endblock title %}
@@ -14,7 +13,7 @@
     </p>
     <form method="post" action="{% url 'invitations' %}" class="mb-4">
         {% csrf_token %}
-        {{ form|crispy }}
+        <c-form-fields :form="form" />
         <input type="submit" class="btn btn-primary" value="Invite" />
     </form>
     <table class="table table-hover">
@@ -39,9 +38,7 @@
                     <td>
                         {% if invitation.status == "Signed up" and invitation.user %}
                             <a class="btn btn-sm btn-outline-secondary"
-                               href="{% url 'admin:accounts_user_change' invitation.user.pk %}">
-                                Activate user
-                            </a>
+                               href="{% url 'admin:accounts_user_change' invitation.user.pk %}">Activate user</a>
                         {% endif %}
                         {% if not invitation.accepted %}
                             <div class="d-flex gap-2">
@@ -53,11 +50,11 @@
                                         Copy link
                                     </button>
                                 {% endif %}
-                                <form method="post"
-                                      action="{% url 'invitation_cancel' invitation.pk %}">
-                                    {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
-                                </form>
+                                <c-action-button url="{% url 'invitation_cancel' invitation.pk %}"
+                                                 variant="outline-danger"
+                                                 class="btn-sm">
+                                    Cancel
+                                </c-action-button>
                             </div>
                         {% endif %}
                     </td>

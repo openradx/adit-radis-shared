@@ -1,15 +1,11 @@
-"""Tests for the Job/Task framework as it actually exists on ``main``.
+"""Tests for the example job and the task queue.
 
 NOTE ON SCOPE
 -------------
-The brief for these tests assumed an *abstract* Job/Task base class living in
-``adit_radis_shared.common`` that implements a status state machine
+The *abstract* Job/Task base classes with a status state machine
 (``PENDING -> IN_PROGRESS -> SUCCESS/WARNING/FAILURE``), per-task retry, failure
-precedence and Job-from-Task state aggregation.
-
-That machinery does **not** exist in this repository on ``main``. It lives in the
-downstream ADIT / RADIS projects, not in adit-radis-shared. What this shared
-library actually ships is:
+precedence and Job-from-Task state aggregation live in the downstream ADIT /
+RADIS projects, not in adit-radis-shared. What this shared library ships is:
 
 * ``example_app.models.ExampleJob`` -- a plain Django model whose only state is a
   3-value ``Status`` enum (``PENDING / IN_PROGRESS / DONE``). There is no Task
@@ -121,9 +117,7 @@ class TestTaskLifecycle:
         connector = _connector(in_memory_app)
         assert connector.jobs[job_id]["status"] == "todo"
 
-    def test_task_succeeds_after_worker_run(
-        self, in_memory_app: App, capsys: CaptureFixture[str]
-    ):
+    def test_task_succeeds_after_worker_run(self, in_memory_app: App, capsys: CaptureFixture[str]):
         job_id = example_task.defer()
         _run_worker(in_memory_app)
 

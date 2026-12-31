@@ -5,8 +5,11 @@ templates are all exercised together.
 """
 
 import pytest
+from django.contrib.staticfiles import finders
+from django.templatetags.static import static
 from django.test import Client
 from django.urls import reverse
+from pytest_django.asserts import assertContains
 
 from adit_radis_shared.accounts.factories import AdminUserFactory, UserFactory
 from adit_radis_shared.common.models import ProjectSettings
@@ -25,6 +28,22 @@ def test_home_view_renders_announcement_in_context(client: Client):
 
     assert response.status_code == 200
     assert response.context["announcement"] == "Scheduled downtime tonight"
+
+
+@pytest.mark.django_db
+def test_navbar_shows_the_favicon_of_the_project(client: Client):
+    response = client.get(reverse("home"))
+
+    assertContains(response, f'<img src="{static("favicon/favicon.png")}"')
+
+
+@pytest.mark.django_db
+def test_footer_shows_the_openradx_logo(client: Client):
+    response = client.get(reverse("home"))
+
+    assertContains(response, 'href="https://github.com/openradx"')
+    assertContains(response, static("common/openradx.svg"))
+    assert finders.find("common/openradx.svg")
 
 
 # --- BaseUpdatePreferencesView ----------------------------------------------
@@ -96,6 +115,16 @@ def test_broadcast_view_renders_form_for_staff(client: Client):
     response = client.get(reverse("broadcast"))
     assert response.status_code == 200
     assert "form" in response.context
+
+
+@pytest.mark.django_db
+def test_broadcast_view_shows_the_errors_of_every_field(client: Client):
+    client.force_login(AdminUserFactory.create())
+
+    response = client.post(reverse("broadcast"), {})
+
+    for name in ("recipients", "subject", "message"):
+        assertContains(response, f'id="id_{name}_error"')
 
 
 @pytest.mark.django_db

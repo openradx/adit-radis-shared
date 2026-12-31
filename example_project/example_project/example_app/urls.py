@@ -5,17 +5,21 @@ from adit_radis_shared.common.views import BroadcastView
 
 from .views import (
     AsyncExampleClassView,
+    ExampleComponentsView,
     ExampleCustomPaginationView,
     ExampleTableHeadingView,
     HomeView,
     UpdatePreferencesView,
     admin_section,
+    example_action,
     example_background_task_view,
     example_date_input,
     example_messages,
+    health,
 )
 
 urlpatterns = [
+    path("health/", health, name="health"),
     path("", HomeView.as_view(), name="home"),
     path("update-preferences/", UpdatePreferencesView.as_view()),
     path("admin-section/", admin_section, name="admin_section"),
@@ -65,4 +69,38 @@ urlpatterns = [
         ExampleCustomPaginationView.as_view(),
         name="example_custom_pagination",
     ),
+    path(
+        "examples/components/",
+        ExampleComponentsView.as_view(),
+        name="example_components",
+    ),
+    path(
+        "examples/components/help/",
+        TemplateView.as_view(template_name="example_app/_example_components_help.html"),
+        name="example_components_help",
+    ),
+    path(
+        "examples/components/static-dialog/",
+        TemplateView.as_view(template_name="example_app/_example_static_dialog.html"),
+        name="example_static_dialog",
+    ),
+    path("examples/components/action/", example_action, name="example_action"),
+    *[
+        path(
+            f"examples/components/{action.replace('_', '/<int:pk>/')}/",
+            example_action,
+            name=f"example_{action}",
+        )
+        for action in (
+            "job_verify",
+            "job_delete",
+            "job_cancel",
+            "job_resume",
+            "job_retry",
+            "job_restart",
+            "task_delete",
+            "task_reset",
+            "task_kill",
+        )
+    ],
 ]

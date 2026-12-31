@@ -1,0 +1,45 @@
+{% extends "example_app/example_app_layout.html" %}
+{% block title %}
+    Components Example
+{% endblock title %}
+{% block heading %}
+    <c-page-heading title="Components">
+        <c-slot name="left">
+            <c-help-button url="{% url 'example_components_help' %}" />
+        </c-slot>
+    </c-page-heading>
+{% endblock heading %}
+{% block content %}
+    <p>Shared Cotton components. Page heading, table heading and pagination have their own examples.</p>
+    <h4>Detail rows</h4>
+    <dl class="row">
+        <c-detail-row label="Job ID">
+            {{ job.pk }}
+        </c-detail-row>
+        <c-detail-row label="Name">
+            {{ job.name }}
+        </c-detail-row>
+    </dl>
+    <h4>Action button</h4>
+    <c-action-button url="{% url 'example_action' %}"
+                     confirm="Really delete '{{ job.name }}'?"
+                     variant="danger"
+                     icon="trash">
+        Delete
+    </c-action-button>
+    <h4 class="mt-4">Form fields</h4>
+    <form method="get">
+        <c-form-fields :form="form" />
+    </form>
+    <h4 class="mt-4">Dialog</h4>
+    <button type="button"
+            class="btn btn-secondary"
+            hx-get="{% url 'example_static_dialog' %}"
+            hx-target="#htmx-dialog">Open static dialog</button>
+    <h4 class="mt-4">Job actions</h4>
+    <c-job-actions prefix="example" :job="job" />
+    <h4 class="mt-4">Task actions</h4>
+    <c-task-actions prefix="example" :task="task" />
+    <h4 class="mt-4">Job table</h4>
+    <c-job-table :table="table" :filter="filter" />
+{% endblock content %}
