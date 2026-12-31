@@ -1,6 +1,14 @@
+{% load static from static %}
 <nav class="navbar sticky-top navbar-expand-sm" data-bs-theme="dark">
     <div class="container-fluid">
-        <a class="navbar-brand" href="{% url 'home' %}">{{ request.site.name }}</a>
+        <a class="navbar-brand d-inline-flex align-items-center gap-2"
+           href="{% url 'home' %}">
+            <img src="{% static 'favicon/favicon.png' %}"
+                 alt=""
+                 width="28"
+                 height="28" />
+            {{ request.site.name }}
+        </a>
         <button class="navbar-toggler"
                 type="button"
                 data-bs-toggle="collapse"
