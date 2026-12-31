@@ -27,10 +27,11 @@
             {% endif %}
             {% if type != "checkbox" %}<c-form-control :field="field" :attrs="attrs" />{% endif %}
             {{ append }}
-            {# Django refers to these two IDs in the aria-describedby of the control #}
-            {% if field.errors and show_errors %}
+            {# Django refers to these two IDs in the aria-describedby of the control. A screen reader also #}
+            {# reads the errors there if they are hidden, as the page shows them elsewhere. #}
+            {% if field.errors %}
                 <div {% if field.auto_id %}id="{{ field.auto_id }}_error"{% endif %}
-                     class="invalid-feedback fw-bold">
+                     {% if show_errors %}class="invalid-feedback fw-bold"{% else %}hidden{% endif %}>
                     {% for error in field.errors %}<div>{{ error }}{% if forloop.last %} {{ details }}{% endif %}</div>{% endfor %}
                 </div>
             {% endif %}

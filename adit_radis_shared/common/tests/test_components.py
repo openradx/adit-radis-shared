@@ -340,13 +340,17 @@ def test_form_field_label_follows_a_custom_id(render: Render):
     assert find_all(html, "input")[0]["id"] == find_all(html, "label")[0]["for"] == "other"
 
 
-def test_form_field_can_leave_out_the_errors(render: Render):
+def test_form_field_can_hide_the_errors(render: Render):
     html = render(
         "<c-form-field :field='form.name' :show-errors='False' />", form=SampleForm({"name": ""})
     )
 
-    assert "This field is required." not in html
-    assert "is-invalid" in (find_all(html, "input")[0]["class"] or "")
+    [control] = find_all(html, "input")
+    assert "is-invalid" in (control["class"] or "")
+    assert control["aria-describedby"] == "id_name_helptext id_name_error"
+    # The class would show the element despite the hidden attribute
+    [error] = [div for div in find_all(html, "div") if div.get("id") == "id_name_error"]
+    assert error == {"id": "id_name_error", "hidden": None}
     assert "show-errors" not in html
 
 
