@@ -55,6 +55,16 @@ def test_components_page_passes_table_and_filter_to_the_job_table(client: Client
 
 
 @pytest.mark.django_db
+def test_job_table_shows_all_jobs_with_an_invalid_filter(client: Client):
+    ExampleJobFactory(name="a pending job", status=ExampleJob.Status.PENDING)
+
+    response = client.get(reverse("example_components"), {"status": "XX"})
+
+    assertContains(response, "a pending job")
+    assertContains(response, "Invalid filter, reset to default.")
+
+
+@pytest.mark.django_db
 def test_job_table_switches_to_the_first_page_and_keeps_the_filter(client: Client):
     ExampleJobFactory.create_batch(60, status=ExampleJob.Status.DONE)
     client.force_login(AdminUserFactory())

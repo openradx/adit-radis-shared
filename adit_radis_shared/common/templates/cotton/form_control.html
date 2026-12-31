@@ -1,0 +1,20 @@
+{# The control of a form field without its label, help text and errors. #}
+{# Other attributes end up on the control. Write one that Alpine binds with two colons (::disabled), #}
+{# and special characters as they are (& instead of an entity), as the value gets escaped. #}
+{# The name, the value and whether it is required always come from the form. #}
+{# An unstyled control has no classes of the CSS framework, only those of the page and the widget. #}
+{# Widgets with several inputs, such as radio buttons or a split date and time, are not supported. #}
+<c-vars :field="None" :small="False" :unstyled="False" :class="None" />
+{% load control_type with_attrs from common_extras %}
+{% with type=field|control_type invalid=field.errors|yesno:"is-invalid," %}
+    {% if field.is_hidden or unstyled %}
+        {% with_attrs field attrs class as control %}
+    {% elif type == "checkbox" %}
+        {% with_attrs field attrs "form-check-input" invalid class as control %}
+    {% elif type == "select" %}
+        {% with_attrs field attrs "form-select" small|yesno:"form-select-sm," invalid class as control %}
+    {% else %}
+        {% with_attrs field attrs "form-control" small|yesno:"form-control-sm," invalid class as control %}
+    {% endif %}
+    {{ control }}
+{% endwith %}

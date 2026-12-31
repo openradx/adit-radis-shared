@@ -43,7 +43,7 @@ def test_dialog_closes_on_click_outside_after_a_static_one(live_server: LiveServ
     dialog = page.locator("#htmx-modal")
 
     page.get_by_role("button", name="Open static dialog").click()
-    expect(page.get_by_role("textbox")).to_be_focused()
+    expect(dialog.get_by_role("textbox")).to_be_focused()
     dialog.get_by_role("button", name="Close").click()
     expect(dialog).not_to_be_visible()
 

@@ -1,0 +1,21 @@
+{# A small form with one field that filters a list. It keeps the other parameters of the page. #}
+{# An invalid field shows its default. <c-table-heading> renders this form and tells the user about that. #}
+{# Other attributes, such as placeholder, are passed on to <c-form-control>. #}
+<c-vars :field="None" button="Filter" />
+{% load other_params without_invalid_data from common_extras %}
+{# The filtered list may have fewer pages, so start on its first one #}
+{% other_params request.GET field.html_name "page" as params %}
+<form method="get">
+    <div class="d-flex align-items-center">
+        {% if field.label %}
+            <label for="{{ attrs.id|default:field.id_for_label }}" class="me-1">{{ field.label }}</label>
+        {% endif %}
+        <div class="input-group w-auto">
+            {% with shown_field=field|without_invalid_data %}
+                <c-form-control :field="shown_field" small :attrs="attrs" />
+            {% endwith %}
+            <button type="submit" class="btn btn-secondary btn-sm">{{ button }}</button>
+        </div>
+    </div>
+    {% for name, value in params %}<input type="hidden" name="{{ name }}" value="{{ value }}" />{% endfor %}
+</form>

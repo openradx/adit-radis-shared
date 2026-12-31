@@ -1,7 +1,5 @@
 from typing import Any
 
-from crispy_forms.helper import FormHelper
-from crispy_forms.layout import Submit
 from django import forms
 from django.contrib.admin.widgets import FilteredSelectMultiple
 from django.contrib.auth.forms import UserCreationForm
@@ -36,9 +34,6 @@ class RegistrationForm(UserCreationForm):
         self.fields["last_name"].required = True
         self.fields["phone_number"].required = True
         self.fields["department"].required = True
-
-        self.helper = FormHelper(self)
-        self.helper.add_input(Submit("register", "Register"))
 
     def clean_email(self):
         # Django's AbstractUser Email model field is not unique. We fix this here programmatically

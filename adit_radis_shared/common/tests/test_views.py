@@ -7,6 +7,7 @@ templates are all exercised together.
 import pytest
 from django.test import Client
 from django.urls import reverse
+from pytest_django.asserts import assertContains
 
 from adit_radis_shared.accounts.factories import AdminUserFactory, UserFactory
 from adit_radis_shared.common.models import ProjectSettings
@@ -96,6 +97,16 @@ def test_broadcast_view_renders_form_for_staff(client: Client):
     response = client.get(reverse("broadcast"))
     assert response.status_code == 200
     assert "form" in response.context
+
+
+@pytest.mark.django_db
+def test_broadcast_view_shows_the_errors_of_every_field(client: Client):
+    client.force_login(AdminUserFactory.create())
+
+    response = client.post(reverse("broadcast"), {})
+
+    for name in ("recipients", "subject", "message"):
+        assertContains(response, f'id="id_{name}_error"')
 
 
 @pytest.mark.django_db
