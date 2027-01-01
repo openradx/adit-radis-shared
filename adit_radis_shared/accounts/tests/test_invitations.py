@@ -14,6 +14,7 @@ from pytest_mock import MockerFixture
 
 from adit_radis_shared.accounts.factories import GroupFactory, UserFactory
 from adit_radis_shared.accounts.forms import InvitationSignupForm
+from adit_radis_shared.accounts.invitations import sign_mailed_link
 from adit_radis_shared.accounts.models import Invitation, User
 from adit_radis_shared.common.utils.testing_helpers import add_permission, add_user_to_group
 
@@ -37,7 +38,12 @@ def create_inviter() -> User:
 
 
 def accept_url(invitation: Invitation) -> str:
+    """The link as it can be copied from the invitations page."""
     return reverse("invitation_accept", kwargs={"token": invitation.token})
+
+
+def mailed_url(invitation: Invitation) -> str:
+    return f"{accept_url(invitation)}?mail={sign_mailed_link(invitation)}"
 
 
 # --- Inviting ---------------------------------------------------------------
@@ -66,7 +72,7 @@ def test_invite_sends_mail_with_link(client: Client):
     assert invitation.expires - timezone.now() > timedelta(days=settings.INVITATION_VALID_DAYS - 1)
     assert len(mail.outbox) == 1
     assert mail.outbox[0].to == ["new.user@example.org"]
-    assert accept_url(invitation) in mail.outbox[0].body
+    assert mailed_url(invitation) in mail.outbox[0].body
 
 
 @pytest.mark.django_db
@@ -121,6 +127,7 @@ def test_invitations_page_shows_link_of_pending_invitations(client: Client):
     response = client.get(reverse("invitations"))
 
     assert accept_url(pending) in response.text
+    assert sign_mailed_link(pending) not in response.text
     assert accept_url(expired) not in response.text
 
 
@@ -259,7 +266,7 @@ def test_unknown_token_is_rejected(client: Client):
 @pytest.mark.django_db
 def test_signup_with_invitation_creates_user(client: Client):
     invitation = Invitation.objects.create(email="new.user@example.org")
-    client.get(accept_url(invitation))
+    client.get(mailed_url(invitation))
 
     response = client.post(reverse("account_signup"), SIGNUP_DATA)
 
@@ -286,8 +293,34 @@ def test_signup_with_invitation_creates_user(client: Client):
     assert len(mail.outbox) == 1
     assert mail.outbox[0].to == list(settings.ADMINS)
     assert user.username in mail.outbox[0].body
+    assert "copied invitation link" not in mail.outbox[0].body
     response = client.get(reverse("account_inactive"))
     assert "have been informed" in response.text
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("query", ["", "?mail=", "?mail=wrong", "?mail=\u00e4"])
+def test_signup_with_a_copied_link_does_not_verify_the_address(client: Client, query):
+    invitation = Invitation.objects.create(email="new.user@example.org")
+    client.get(accept_url(invitation) + query)
+
+    client.post(reverse("account_signup"), SIGNUP_DATA)
+
+    assert not EmailAddress.objects.get(user__username="invited").verified
+    assert "copied invitation link" in mail.outbox[0].body
+
+
+@pytest.mark.django_db
+def test_mail_of_one_invitation_does_not_verify_the_address_of_another(client: Client):
+    own = Invitation.objects.create(email="own@example.org")
+    other = Invitation.objects.create(email="new.user@example.org")
+    client.get(mailed_url(own))
+    client.get(f"{accept_url(other)}?mail={sign_mailed_link(own)}")
+
+    client.post(reverse("account_signup"), SIGNUP_DATA)
+
+    address = EmailAddress.objects.get(user__username="invited")
+    assert (address.email, address.verified) == ("new.user@example.org", False)
 
 
 @pytest.mark.django_db

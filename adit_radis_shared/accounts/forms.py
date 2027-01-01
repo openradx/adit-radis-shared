@@ -11,7 +11,12 @@ from django.http import HttpRequest
 from django.shortcuts import redirect
 from django.utils import timezone
 
-from .invitations import forget_invitation, get_invitation, send_new_user_mail_to_admins
+from .invitations import (
+    forget_invitation,
+    get_invitation,
+    is_from_mail,
+    send_new_user_mail_to_admins,
+)
 from .models import Invitation, User
 
 
@@ -76,6 +81,7 @@ class InvitationSignupForm(SignupForm):
         user.save()
 
     def try_save(self, request: HttpRequest):
+        from_mail = is_from_mail(request)
         with transaction.atomic():
             # Locked, as a sign up that is sent twice would otherwise create two users.
             invitation = (
@@ -87,13 +93,15 @@ class InvitationSignupForm(SignupForm):
             self.invitation = invitation
             user, response = super().try_save(request)
         if user:
-            send_new_user_mail_to_admins(request, cast(User, user))
+            send_new_user_mail_to_admins(request, cast(User, user), from_copied_link=not from_mail)
         return user, response
 
     def save(self, request: HttpRequest) -> User:
         user = cast(User, super().save(request))
-        # Opening the invitation link already proved that the user owns the address.
-        EmailAddress.objects.filter(user=user).update(verified=True)
+        # Whoever may invite can copy the link, so only the one in the mail proves that
+        # the user owns the address.
+        if is_from_mail(request):
+            EmailAddress.objects.filter(user=user).update(verified=True)
         self.invitation.accept(user)
         forget_invitation(request)
         return user
