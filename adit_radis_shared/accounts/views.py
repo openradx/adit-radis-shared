@@ -39,7 +39,7 @@ class ActiveGroupView(LoginRequiredMixin, View):
 
         group = request.user.groups.get(id=group_id)
         request.user.active_group = group
-        request.user.save()
+        request.user.save(update_fields=["active_group"])
 
         return trigger_toast(
             title="Active group changed",

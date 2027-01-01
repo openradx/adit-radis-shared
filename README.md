@@ -16,7 +16,8 @@ enter an email address. The invitee gets a mail with a link to the sign-up page 
 for `INVITATION_VALID_DAYS`. After the sign up the admins get a mail, as only they can put the new user into a group.
 
 Only an admin can change the email address of a user, in the Django admin. A password reset goes to
-this address, and everyone who has it gets a link for their own account.
+this address, and everyone who has it gets a link for their own account. For this and for the
+invitations a project needs `ACCOUNT_FORMS` as in the settings of the example project.
 
 ## Available apps
 

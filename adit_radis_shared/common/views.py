@@ -63,7 +63,9 @@ class BaseUpdatePreferencesView(LoginRequiredMixin, View):
 
             preferences[key] = value
 
-        request.user.save()
+        # Saving all fields could undo what an admin changes at the same time, such as a
+        # deactivation.
+        request.user.save(update_fields=["preferences"])
 
         return HttpResponse()
 

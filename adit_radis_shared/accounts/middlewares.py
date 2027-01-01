@@ -17,6 +17,8 @@ class ActiveGroupMiddleware:
             if not user.active_group or not user.groups.filter(pk=user.active_group.pk).exists():
                 group = user.groups.first()
                 user.active_group = group
-                user.save()
+                # Saving all fields could undo what an admin changes at the same time, such as
+                # a deactivation.
+                user.save(update_fields=["active_group"])
 
         return self.get_response(request)
