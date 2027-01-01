@@ -13,6 +13,7 @@ from django.utils import timezone
 from pytest_mock import MockerFixture
 
 from adit_radis_shared.accounts.factories import GroupFactory, UserFactory
+from adit_radis_shared.accounts.forms import InvitationSignupForm
 from adit_radis_shared.accounts.models import Invitation, User
 from adit_radis_shared.common.utils.testing_helpers import add_permission, add_user_to_group
 
@@ -78,6 +79,22 @@ def test_invitation_mail_is_not_html_escaped(client: Client):
     client.post(reverse("invitations"), {"email": "new.user@example.org"})
 
     assert "Mary O'Brien has invited you" in mail.outbox[0].body
+
+
+@pytest.mark.django_db
+def test_invitation_survives_a_failing_mail_server(client: Client, mocker: MockerFixture):
+    mocker.patch(
+        "django.core.mail.backends.locmem.EmailBackend.send_messages",
+        side_effect=smtplib.SMTPServerDisconnected("Connection unexpectedly closed"),
+    )
+    client.force_login(create_inviter())
+
+    response = client.post(reverse("invitations"), {"email": "new.user@example.org"}, follow=True)
+
+    assert response.status_code == 200
+    assert "could not be sent" in response.text
+    assert "Invitation sent" not in response.text
+    assert accept_url(Invitation.objects.get()) in response.text
 
 
 @pytest.mark.django_db
@@ -174,7 +191,7 @@ def test_invitations_page_follows_the_whole_onboarding(client: Client):
 
 
 @pytest.mark.django_db
-def test_invitations_page_survives_a_deleted_user(client: Client):
+def test_invitation_of_a_deleted_user_disappears(client: Client):
     client.force_login(create_inviter())
     invitation = Invitation.objects.create(email="new.user@example.org")
     invitee = Client()
@@ -183,7 +200,10 @@ def test_invitations_page_survives_a_deleted_user(client: Client):
 
     User.objects.get(username="invited").delete()
 
-    assert client.get(reverse("invitations")).status_code == 200
+    assert "new.user@example.org" not in client.get(reverse("invitations")).text
+    # The same address can be invited again.
+    client.post(reverse("invitations"), {"email": "new.user@example.org"})
+    assert "Pending" in client.get(reverse("invitations")).text
 
 
 # --- Opening the link -------------------------------------------------------
@@ -300,6 +320,35 @@ def test_signup_survives_a_failing_mail_server(
     invitation.refresh_from_db()
     assert invitation.user == User.objects.get(username="invited")
     assert "Could not notify the admins about the new user invited" in caplog.text
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "change, page",
+    [
+        ({"accepted": timezone.now()}, "account_inactive"),
+        ({"expires": timezone.now()}, "account_signup"),
+    ],
+)
+def test_signup_checks_the_invitation_again_when_it_saves(
+    client: Client, mocker: MockerFixture, change, page
+):
+    invitation = Invitation.objects.create(email="new.user@example.org")
+    client.get(accept_url(invitation))
+    clean = InvitationSignupForm.clean
+
+    def clean_while_the_invitation_changes(form):
+        Invitation.objects.update(**change)
+        return clean(form)
+
+    mocker.patch.object(InvitationSignupForm, "clean", clean_while_the_invitation_changes)
+
+    response = client.post(reverse("account_signup"), SIGNUP_DATA)
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == reverse(page)
+    assert not User.objects.exists()
+    assert not mail.outbox
 
 
 @pytest.mark.django_db

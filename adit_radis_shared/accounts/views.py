@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.mixins import AccessMixin, LoginRequiredMixin, PermissionRequiredMixin
@@ -14,6 +16,8 @@ from adit_radis_shared.common.utils.htmx_triggers import trigger_toast
 from .forms import InvitationForm
 from .invitations import remember_invitation, send_invitation_mail
 from .models import Invitation
+
+logger = logging.getLogger(__name__)
 
 
 def not_available(request: HttpRequest, **kwargs):
@@ -74,8 +78,17 @@ class InvitationsView(PermissionRequiredMixin, FormView):
         invitation: Invitation = form.save(commit=False)
         invitation.invited_by = self.request.user
         invitation.save()
-        send_invitation_mail(self.request, invitation)
-        messages.success(self.request, f"Invitation sent to {invitation.email}.")
+        try:
+            send_invitation_mail(self.request, invitation)
+        except OSError:  # smtplib's errors are OSErrors too
+            logger.exception("Could not send the invitation %s", invitation.pk)
+            messages.warning(
+                self.request,
+                f"The mail to {invitation.email} could not be sent. The invitation is valid: "
+                "copy its link below and send it yourself, or cancel it.",
+            )
+        else:
+            messages.success(self.request, f"Invitation sent to {invitation.email}.")
         return super().form_valid(form)
 
     def get_context_data(self, **kwargs):
