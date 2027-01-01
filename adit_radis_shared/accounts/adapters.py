@@ -81,10 +81,10 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         # A former address may belong to someone else by now.
         if user.email.lower() != email:
             return False
-        # An address that users enter themselves has a row that is unverified until they
-        # confirm it. Without a row it comes from an admin. allauth also adds an unverified
-        # row for such an address, on its email page and for a password reset. It is refused,
-        # too, as users can make one of their own look the same.
+        # An address without a row comes from an admin. An unverified row is there if several
+        # users shared the address, or if the provider sent it unverified or not at all, so
+        # that the user could enter any. For a password reset allauth also adds one to the
+        # address from an admin. That is refused, too, as it can't be told apart for certain.
         if EmailAddress.objects.filter(user=user, email__iexact=email, verified=False).exists():
             return False
         # Already linked to another person at this provider, who had the address before.
