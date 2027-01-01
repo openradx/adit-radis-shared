@@ -28,7 +28,7 @@ class User(AbstractUser):
     def change_active_group(self, new_group: Group):
         if new_group in self.groups.all():
             self.active_group = new_group
-            self.save()
+            self.save(update_fields=["active_group"])
         else:
             raise ValueError("New group must be one of the user's groups")
 
