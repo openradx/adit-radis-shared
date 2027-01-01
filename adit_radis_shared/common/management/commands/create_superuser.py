@@ -37,9 +37,16 @@ class Command(BaseCommand):
             self.stdout.write(msg % "SUPERUSER_PASSWORD")
             return
 
-        if User.objects.filter(username=username).exists():
+        if User.objects.filter(username__iexact=username).exists():
             self.stdout.write(
                 f"A user with username '{username}' already exists. Skipping superuser creation."
+            )
+            return
+
+        if User.objects.filter(email__iexact=email).exists():
+            self.stdout.write(
+                "A user with the email address in SUPERUSER_EMAIL already exists. "
+                "Skipping superuser creation."
             )
             return
 

@@ -5,6 +5,7 @@ from typing import ClassVar
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser, Group
 from django.db import models
+from django.db.models.functions import Upper
 from django.utils import timezone
 
 
@@ -19,6 +20,24 @@ class User(AbstractUser):
         blank=True,
         related_name="active_users",
     )
+
+    class Meta(AbstractUser.Meta):
+        # Upper() is what iexact lookups use, by which allauth finds the users.
+        constraints = [
+            models.UniqueConstraint(
+                Upper("username"),
+                name="unique_username_ignoring_case",
+                violation_error_message=(
+                    "Another user already has this username, maybe with different capitals."
+                ),
+            ),
+            models.UniqueConstraint(
+                Upper("email"),
+                condition=~models.Q(email=""),
+                name="unique_email_ignoring_case",
+                violation_error_message="Another user already has this email address.",
+            ),
+        ]
 
     def save(self, *args, **kwargs):
         if self.active_group and self.active_group not in self.groups.all():

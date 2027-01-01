@@ -14,7 +14,7 @@ class UserFactory(BaseDjangoModelFactory[User]):
         django_get_or_create = ("username",)
 
     username = factory.Sequence(lambda n: f"user_{n}")
-    email = factory.Faker("email")
+    email = factory.LazyAttribute(lambda user: f"{user.username}@example.org")
     first_name = factory.Faker("first_name")
     last_name = factory.Faker("last_name")
     phone_number = factory.Faker("phone_number")

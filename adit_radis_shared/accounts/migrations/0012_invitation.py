@@ -3,7 +3,36 @@
 import adit_radis_shared.accounts.models
 import django.db.models.deletion
 from django.conf import settings
+from django.core.management.base import CommandError
 from django.db import migrations, models
+from django.db.models.functions import Upper
+
+
+def refuse_duplicate_users(apps, schema_editor):
+    """Stop before anything is changed if 0015 could not add its constraints.
+
+    Only an admin can say which of the users keeps the username or the email address.
+    """
+    User = apps.get_model("accounts", "User")
+
+    problems = []
+    for field, label in (("username", "username"), ("email", "email address")):
+        users_per_value = {}
+        users = User.objects.exclude(**{field: ""}).annotate(value=Upper(field))
+        for user in users.order_by("value", "pk"):
+            users_per_value.setdefault(user.value, []).append(f"{user.username} (ID {user.pk})")
+        problems += [
+            f"- same {label}: {', '.join(duplicates)}"
+            for duplicates in users_per_value.values()
+            if len(duplicates) > 1
+        ]
+    if problems:
+        raise CommandError(
+            "Several users have the same username or email address, apart from capitals. "
+            "Nothing was changed in the accounts. Start the previous version again, change all "
+            "but one of them in the Django admin (the email address may also be empty), and "
+            "repeat the update:\n" + "\n".join(problems)
+        )
 
 
 class Migration(migrations.Migration):
@@ -13,6 +42,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.RunPython(refuse_duplicate_users, migrations.RunPython.noop),
         migrations.CreateModel(
             name='Invitation',
             fields=[

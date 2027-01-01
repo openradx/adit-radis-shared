@@ -156,18 +156,6 @@ def test_password_reset_ignores_a_former_address(client: Client):
 
 
 @pytest.mark.django_db
-def test_password_reset_reaches_every_user_who_shares_the_address(client: Client):
-    users = [UserFactory.create(email="shared@example.org") for _ in range(2)]
-    UserFactory.create(email="shared@example.org", is_active=False)
-
-    client.post(reverse("account_reset_password"), {"email": "shared@example.org"})
-
-    assert len(mail.outbox) == 2
-    bodies = "".join(str(message.body) for message in mail.outbox)
-    assert all(user.username in bodies for user in users)
-
-
-@pytest.mark.django_db
 def test_password_reset_does_not_mix_up_look_alike_addresses(client: Client):
     UserFactory.create(email="mike@example.org")
 
