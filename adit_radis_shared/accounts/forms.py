@@ -14,7 +14,7 @@ from django.utils import timezone
 from .invitations import (
     forget_invitation,
     get_invitation,
-    is_from_mail,
+    is_email_confirmed,
     send_new_user_mail_to_admins,
 )
 from .models import Invitation, User
@@ -81,7 +81,7 @@ class InvitationSignupForm(SignupForm):
         user.save()
 
     def try_save(self, request: HttpRequest):
-        from_mail = is_from_mail(request)
+        confirmed = is_email_confirmed(request, self.cleaned_data["email"])
         with transaction.atomic():
             # Locked, as a sign up that is sent twice would otherwise create two users.
             invitation = (
@@ -93,14 +93,14 @@ class InvitationSignupForm(SignupForm):
             self.invitation = invitation
             user, response = super().try_save(request)
         if user:
-            send_new_user_mail_to_admins(request, cast(User, user), from_copied_link=not from_mail)
+            send_new_user_mail_to_admins(request, cast(User, user), from_copied_link=not confirmed)
         return user, response
 
     def save(self, request: HttpRequest) -> User:
         user = cast(User, super().save(request))
         # Whoever may invite can copy the link, so only the one in the mail proves that
         # the user owns the address.
-        if is_from_mail(request):
+        if is_email_confirmed(request, self.cleaned_data["email"]):
             EmailAddress.objects.filter(user=user).update(verified=True)
         self.invitation.accept(user)
         forget_invitation(request)

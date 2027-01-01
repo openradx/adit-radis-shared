@@ -16,31 +16,32 @@ from .models import Invitation, User
 logger = logging.getLogger(__name__)
 
 SESSION_KEY = "invitation_id"
-MAILED_SESSION_KEY = "invitation_from_mail"
+CONFIRMED_EMAIL_SESSION_KEY = "invitation_confirmed_email"
 
 
 def sign_mailed_link(invitation: Invitation) -> str:
     """What only the link in the mail contains, not the one on the invitations page.
 
-    So it proves that whoever opens the link can read the mails of the invited address.
+    So it proves that whoever opens the link can read the mails of the invited address. It
+    covers the address, as the one of an invitation can be changed in the Django admin.
     """
-    return Signer(salt="invitation-mail").signature(invitation.token)
+    return Signer(salt="invitation-mail").signature(f"{invitation.token}:{invitation.email}")
 
 
 def remember_invitation(request: HttpRequest, invitation: Invitation) -> None:
     request.session[SESSION_KEY] = invitation.pk
-    request.session[MAILED_SESSION_KEY] = constant_time_compare(
-        request.GET.get("mail", ""), sign_mailed_link(invitation)
-    )
+    from_mail = constant_time_compare(request.GET.get("mail", ""), sign_mailed_link(invitation))
+    request.session[CONFIRMED_EMAIL_SESSION_KEY] = invitation.email.lower() if from_mail else None
 
 
 def forget_invitation(request: HttpRequest) -> None:
     request.session.pop(SESSION_KEY, None)
-    request.session.pop(MAILED_SESSION_KEY, None)
+    request.session.pop(CONFIRMED_EMAIL_SESSION_KEY, None)
 
 
-def is_from_mail(request: HttpRequest) -> bool:
-    return request.session.get(MAILED_SESSION_KEY, False)
+def is_email_confirmed(request: HttpRequest, email: str) -> bool:
+    """Whether the visitor opened the link that was mailed to this address."""
+    return request.session.get(CONFIRMED_EMAIL_SESSION_KEY) == email.lower()
 
 
 def get_invitation(request: HttpRequest) -> Invitation | None:

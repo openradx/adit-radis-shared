@@ -324,6 +324,36 @@ def test_mail_of_one_invitation_does_not_verify_the_address_of_another(client: C
 
 
 @pytest.mark.django_db
+def test_mailed_link_verifies_an_address_with_capitals(client: Client):
+    client.get(mailed_url(Invitation.objects.create(email="New.User@Example.org")))
+
+    client.post(reverse("account_signup"), SIGNUP_DATA)
+
+    assert EmailAddress.objects.get(email="new.user@example.org").verified
+    assert "copied invitation link" not in mail.outbox[0].body
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("opened_before", [True, False])
+def test_mailed_link_does_not_verify_an_address_that_was_changed_later(
+    client: Client, opened_before: bool
+):
+    invitation = Invitation.objects.create(email="own@example.org")
+    link = mailed_url(invitation)
+    if opened_before:
+        client.get(link)
+    Invitation.objects.update(email="new.user@example.org")
+    if not opened_before:
+        client.get(link)
+
+    client.post(reverse("account_signup"), SIGNUP_DATA)
+
+    address = EmailAddress.objects.get(user__username="invited")
+    assert (address.email, address.verified) == ("new.user@example.org", False)
+    assert "copied invitation link" in mail.outbox[0].body
+
+
+@pytest.mark.django_db
 def test_admin_mail_is_not_html_escaped(client: Client):
     invitation = Invitation.objects.create(email="new.user@example.org")
     client.get(accept_url(invitation))
