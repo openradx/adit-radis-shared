@@ -1,5 +1,7 @@
 import logging
+from collections.abc import Callable
 
+from allauth.socialaccount.providers.openid_connect.views import callback as openid_connect_callback
 from allauth.socialaccount.providers.openid_connect.views import login as openid_connect_login
 from django.contrib import messages
 from django.contrib.auth import logout
@@ -27,9 +29,9 @@ def not_available(request: HttpRequest, **kwargs):
     raise Http404
 
 
-def provider_login(request: HttpRequest, provider_id: str):
+def call_provider_view(view: Callable, request: HttpRequest, provider_id: str):
     try:
-        return openid_connect_login(request, provider_id)
+        return view(request, provider_id)
     except RequestException:
         logger.exception("Could not reach the identity provider %s", provider_id)
         messages.error(
@@ -38,6 +40,14 @@ def provider_login(request: HttpRequest, provider_id: str):
             "have a password here, you can log in with it.",
         )
         return redirect("account_login")
+
+
+def provider_login(request: HttpRequest, provider_id: str):
+    return call_provider_view(openid_connect_login, request, provider_id)
+
+
+def provider_callback(request: HttpRequest, provider_id: str):
+    return call_provider_view(openid_connect_callback, request, provider_id)
 
 
 class UserProfileView(LoginRequiredMixin, AccessMixin, TemplateView):

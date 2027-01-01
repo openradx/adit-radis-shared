@@ -36,7 +36,8 @@ empty in `example.env`, so set it to the realm URL given there when you start th
 with the `keycloak` profile. The port in it must be the one of `KEYCLOAK_DEV_PORT`.
 
 After the first login through the identity provider the user lands on a page saying that the
-admins were informed, and the admins get a mail asking them to put the new user into a group.
+admins were informed, and the admins get a mail asking them to put the new user into a group. The
+mail also warns them if the provider did not confirm the email address.
 
 A project that uses these apps needs the settings of the example project
 (`example_project/example_project/settings/base.py`): `allauth.socialaccount` and

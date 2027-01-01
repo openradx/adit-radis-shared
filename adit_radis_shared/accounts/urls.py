@@ -12,8 +12,13 @@ urlpatterns = [
     # Before allauth, whose page at this address would let users connect another login with
     # their account.
     path("3rdparty/", views.not_available, name="socialaccount_connections"),
-    # Before allauth, whose view ends in a server error when the provider can't be reached.
+    # Before allauth, whose views end in a server error when the provider can't be reached.
     path("oidc/<str:provider_id>/login/", views.provider_login, name="openid_connect_login"),
+    path(
+        "oidc/<str:provider_id>/login/callback/",
+        views.provider_callback,
+        name="openid_connect_callback",
+    ),
     path("", include("allauth.urls")),
     path("profile/", views.UserProfileView.as_view(), name="profile"),
     path(

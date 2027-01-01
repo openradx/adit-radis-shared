@@ -172,6 +172,7 @@ def test_first_oidc_login_creates_user_without_group(client: Client, settings):
     assert user.is_active
     assert "Please add the user to a group" in mail.outbox[0].body
     assert "activate" not in mail.outbox[0].body
+    assert "did not confirm" not in mail.outbox[0].body
     response = client.get(reverse("home"))
     assert "not assigned to any group yet" in response.text
 
@@ -507,6 +508,20 @@ def test_new_user_whose_address_is_sent_as_the_text_false(client: Client, settin
     assert response.headers["Location"] == reverse("first_login")
     assert EmailAddress.objects.get(user__username="idp-user").verified is False
     assert len(mail.outbox) == 1
+    assert "did not confirm the email address" in mail.outbox[0].body
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_admins_are_warned_about_an_address_entered_by_the_user(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider(email=None, email_verified=None)
+    login_via_oidc(client)
+
+    client.post(reverse("socialaccount_signup"), {"email": "x@example.org", "username": "idp-user"})
+
+    assert User.objects.get(username="idp-user").email == "x@example.org"
+    assert "did not confirm the email address" in mail.outbox[0].body
 
 
 @responses.activate
@@ -531,6 +546,28 @@ def test_unreachable_provider_leads_back_to_the_login_page(client: Client, setti
 
     action = provider_form_action(client.get(reverse("account_login")).text)
     response = client.post(action, follow=True)
+
+    assert response.redirect_chain == [(reverse("account_login"), 302)]
+    assert "be reached at the moment" in response.text
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_provider_that_fails_during_the_login_leads_back_to_the_login_page(
+    client: Client, settings
+):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    response = client.post(provider_form_action(client.get(reverse("account_login")).text))
+    state = parse_qs(urlparse(response.headers["Location"]).query)["state"][0]
+    responses.reset()
+    responses.get(SERVER_URL + "/.well-known/openid-configuration", body=ConnectionError("down"))
+
+    response = client.get(
+        reverse("openid_connect_callback", kwargs={"provider_id": "oidc"}),
+        {"code": "mock-authorization-code", "state": state},
+        follow=True,
+    )
 
     assert response.redirect_chain == [(reverse("account_login"), 302)]
     assert "be reached at the moment" in response.text
