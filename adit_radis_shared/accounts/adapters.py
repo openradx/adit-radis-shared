@@ -101,10 +101,10 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         # A former address may belong to someone else by now.
         if user.email.lower() != email:
             return False
-        # An address without a row comes from an admin. An unverified row is there if several
-        # users shared the address, if someone signed up with a copied invitation link, if the
-        # user was inactive when the rows were introduced, or if the provider sent the address
-        # unverified or not at all, so that the user could enter any.
+        # An address without a row comes from an admin. An unverified row is there if someone
+        # signed up with a copied invitation link, if the user was inactive when the rows were
+        # introduced, or if the provider sent the address unverified or not at all, so that the
+        # user could enter any.
         if EmailAddress.objects.filter(user=user, email__iexact=email, verified=False).exists():
             return False
         # Already linked to another person at this provider, who had the address before.

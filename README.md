@@ -50,11 +50,11 @@ login page loads its template tags.
 
 - **Existing accounts** are joined by their email address (`email_authentication`) and keep their
   password. The provider must send `email_verified` as `true`; for the users of an LDAP directory
-  turn on "Trust Email" in Keycloak. Exactly one account may have the address, it must not be
-  linked to another user of the provider yet, and its address must be verified. One that an admin
-  entered counts as verified, one from an invitation only if the user signed up with the link in
-  the mail. Otherwise the login page tells the user
-  that the account could not be linked. An admin can then correct the users, the
+  turn on "Trust Email" in Keycloak. No other account may still have the address as a former one,
+  the account must not be linked to another user of the provider yet, and its address must be
+  verified. One that an admin entered counts as verified, one from an invitation only if the user
+  signed up with the link in the mail. Otherwise the login page tells the user that the account
+  could not be linked. An admin can then correct the users, the
   email addresses (also mark them as verified) or the social accounts in the Django admin. Turn
   `email_authentication` off for a provider that lets its users enter any address.
 - **Nobody can connect a login with an account by themselves**, as someone else at an open browser

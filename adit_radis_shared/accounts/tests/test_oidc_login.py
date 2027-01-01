@@ -314,17 +314,17 @@ def test_address_the_provider_did_not_verify_joins_no_account(
 
 @responses.activate
 @pytest.mark.django_db
-@pytest.mark.parametrize("first_is_verified", [True, False])
-def test_address_of_several_accounts_joins_none_of_them(
-    client: Client, settings, first_is_verified: bool
+@pytest.mark.parametrize("owner_is_verified", [True, False])
+def test_address_that_another_account_had_before_joins_none_of_them(
+    client: Client, settings, owner_is_verified: bool
 ):
     settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
     mock_identity_provider()
-    first = UserFactory.create(email=USERINFO["email"])
-    UserFactory.create(email=USERINFO["email"])
-    if first_is_verified:
+    owner = UserFactory.create(email=USERINFO["email"])
+    former_owner = UserFactory.create(email="new@example.org")
+    for user, verified in ((owner, owner_is_verified), (former_owner, not owner_is_verified)):
         EmailAddress.objects.create(
-            user=first, email=USERINFO["email"], verified=True, primary=True
+            user=user, email=USERINFO["email"], verified=verified, primary=True
         )
 
     assert_login_refused(client, login_via_oidc(client))
@@ -461,20 +461,6 @@ def test_password_reset_does_not_keep_an_account_from_being_joined(
     login_via_oidc(client)
 
     assert client.session["_auth_user_id"] == str(user.pk)
-
-
-@responses.activate
-@pytest.mark.django_db
-def test_password_reset_verifies_no_shared_address(client: Client, settings):
-    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
-    mock_identity_provider()
-    UserFactory.create(email=USERINFO["email"])
-    UserFactory.create(email=USERINFO["email"])
-
-    client.post(reverse("account_reset_password"), {"email": USERINFO["email"]})
-
-    assert not EmailAddress.objects.filter(verified=True).exists()
-    assert_login_refused(client, login_via_oidc(client))
 
 
 @responses.activate
