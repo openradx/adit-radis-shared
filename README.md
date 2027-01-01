@@ -31,7 +31,8 @@ What a project has to change when it takes the first version with django-allauth
   `django-allauth`, `"allauth"` and `"allauth.account"`, in the same release as the migrations, which drop
   the old tables. Add `allauth.account.middleware.AccountMiddleware` to `MIDDLEWARE`
 - **Settings**: remove `REGISTRATION_FORM`, `REGISTRATION_OPEN`, `REGISTRATION_ADMINS` and
-  `ACCOUNT_ACTIVATION_DAYS`. Copy all `ACCOUNT_*` settings and `INVITATION_VALID_DAYS` from
+  `ACCOUNT_ACTIVATION_DAYS`, and `DJANGO_ADMIN_FULL_NAME` from the `.env` files. Copy all
+  `ACCOUNT_*` settings and `INVITATION_VALID_DAYS` from
   `example_project/example_project/settings/base.py`. Without `ACCOUNT_ADAPTER` everyone can sign up.
   `AUTHENTICATION_BACKENDS` stays as it is, with `ActiveGroupModelBackend` as the only one: a second
   backend would give users the permissions of all their groups instead of the active one
@@ -45,6 +46,15 @@ What a project has to change when it takes the first version with django-allauth
 - **Waiting registrations**: approve or delete them before the update, as their approval links stop
   working. Afterwards an admin can only activate these users in the Django admin. The email address of
   an inactive user counts as not verified
+- **Usernames that differ only in capitals**: none of these users can log in any more, as allauth ignores
+  the case. Find them in the Django shell, and rename all but one before the update:
+
+  ```python
+  from django.db.models import Count
+  from django.db.models.functions import Lower
+
+  User.objects.values(name=Lower("username")).annotate(count=Count("pk")).filter(count__gt=1)
+  ```
 
 ## Available apps
 
