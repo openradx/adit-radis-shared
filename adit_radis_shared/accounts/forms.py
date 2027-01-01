@@ -6,7 +6,9 @@ from allauth.core import context
 from django import forms
 from django.contrib.admin.widgets import FilteredSelectMultiple
 from django.contrib.auth.models import AbstractBaseUser
+from django.db import transaction
 from django.http import HttpRequest
+from django.shortcuts import redirect
 from django.utils import timezone
 
 from .invitations import forget_invitation, get_invitation, send_new_user_mail_to_admins
@@ -73,13 +75,27 @@ class InvitationSignupForm(SignupForm):
         user.is_active = False
         user.save()
 
+    def try_save(self, request: HttpRequest):
+        with transaction.atomic():
+            # Locked, as a sign up that is sent twice would otherwise create two users.
+            invitation = (
+                Invitation.objects.select_for_update().filter(pk=self.invitation.pk).first()
+            )
+            if invitation is None or not invitation.is_valid:
+                used = invitation is not None and invitation.accepted
+                return None, redirect("account_inactive" if used else "account_signup")
+            self.invitation = invitation
+            user, response = super().try_save(request)
+        if user:
+            send_new_user_mail_to_admins(request, cast(User, user))
+        return user, response
+
     def save(self, request: HttpRequest) -> User:
         user = cast(User, super().save(request))
         # Opening the invitation link already proved that the user owns the address.
         EmailAddress.objects.filter(user=user).update(verified=True)
         self.invitation.accept(user)
         forget_invitation(request)
-        send_new_user_mail_to_admins(request, user)
         return user
 
 

@@ -40,8 +40,10 @@ def generate_invitation_token() -> str:
 class InvitationManager(models.Manager["Invitation"]):
     def unfinished(self):
         """Invitations the admins still have to act on, leaving out the finished
-        onboardings (user activated and in a group)."""
-        return self.exclude(user__is_active=True, user__groups__isnull=False)
+        onboardings (user activated and in a group) and those whose user was deleted."""
+        return self.exclude(user__is_active=True, user__groups__isnull=False).exclude(
+            accepted__isnull=False, user__isnull=True
+        )
 
 
 class Invitation(models.Model):

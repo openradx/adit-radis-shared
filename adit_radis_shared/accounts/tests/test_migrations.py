@@ -1,4 +1,5 @@
 import pytest
+from django.db import connection
 from django_test_migrations.migrator import Migrator
 
 
@@ -58,8 +59,7 @@ def test_0013_backfill_email_addresses(migrator_ext: Migrator):
     assert EmailAddress.objects.count() == 4
     address = EmailAddress.objects.get(user_id=alone.pk)
     assert (address.email, address.verified, address.primary) == ("alone@example.org", True, True)
-    # A shared address stays unverified for every user, so that allauth's password
-    # reset, which prefers verified rows, still reaches all of them.
+    # A shared address stays unverified for every user, as nobody can say whose it is.
     for user in (first, second):
         address = EmailAddress.objects.get(user_id=user.pk)
         assert (address.email, address.verified, address.primary) == (
@@ -70,3 +70,26 @@ def test_0013_backfill_email_addresses(migrator_ext: Migrator):
     assert not EmailAddress.objects.filter(user_id=without.pk).exists()
     # A row that already exists is left alone, whatever it looks like.
     assert EmailAddress.objects.get(user_id=done.pk).verified is False
+
+
+@pytest.mark.django_db
+def test_0014_drop_registration_tables(migrator_ext: Migrator):
+    old_state = migrator_ext.apply_initial_migration(("accounts", "0013_backfill_email_addresses"))
+    user = old_state.apps.get_model("accounts", "User").objects.create(username="user")
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "CREATE TABLE registration_registrationprofile (id integer PRIMARY KEY, "
+            "user_id bigint REFERENCES accounts_user (id) DEFERRABLE INITIALLY DEFERRED)"
+        )
+        cursor.execute(
+            "CREATE TABLE registration_supervisedregistrationprofile (registrationprofile_ptr_id "
+            "integer PRIMARY KEY REFERENCES registration_registrationprofile (id))"
+        )
+        cursor.execute("INSERT INTO registration_registrationprofile VALUES (1, %s)", [user.pk])
+
+    new_state = migrator_ext.apply_tested_migration(("accounts", "0014_drop_registration_tables"))
+
+    tables = connection.introspection.table_names()
+    assert not [table for table in tables if table.startswith("registration_")]
+    new_state.apps.get_model("accounts", "User").objects.get(pk=user.pk).delete()
+    connection.check_constraints()
