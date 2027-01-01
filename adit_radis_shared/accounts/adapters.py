@@ -1,16 +1,45 @@
-from typing import cast
+from typing import Any, cast
 
 from allauth.account.adapter import DefaultAccountAdapter
+from allauth.account.models import EmailAddress
+from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
+from allauth.socialaccount.models import SocialAccount, SocialLogin
+from allauth.socialaccount.providers.base import AuthProcess
+from django.contrib import messages
+from django.contrib.auth.models import AbstractBaseUser
+from django.db.models import Q
 from django.http import HttpRequest
+from django.shortcuts import redirect
+from django.urls import reverse
 
 from .invitations import get_invitation, send_new_user_mail_to_admins
 from .models import User
 
 
+def get_users_with_email(email: str) -> list[User]:
+    """Everyone who has the address, no matter where it is stored or who entered it."""
+    return list(
+        User.objects.filter(
+            Q(email__iexact=email) | Q(emailaddress__email__iexact=email)
+        ).distinct()
+    )
+
+
 class AccountAdapter(DefaultAccountAdapter):
     def is_open_for_signup(self, request: HttpRequest) -> bool:
         return get_invitation(request) is not None
+
+    def send_password_reset_mail(
+        self, user: AbstractBaseUser, email: str, context: dict[str, Any]
+    ) -> None:
+        # With a password of its own the account would stay open to someone whom the
+        # identity provider no longer lets in.
+        if not user.has_usable_password():
+            login_url = context["request"].build_absolute_uri(reverse("account_login"))
+            self.send_mail("accounts/mail/no_password", email, {"login_url": login_url})
+            return
+        super().send_password_reset_mail(user, email, context)
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):
@@ -18,6 +47,60 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
     # an account. What they may do is still up to the app groups.
     def is_open_for_signup(self, request: HttpRequest, sociallogin) -> bool:
         return True
+
+    def authenticate_by_email(self, sociallogin: SocialLogin) -> tuple[User, str] | None:
+        """Find the existing account that the login through the provider belongs to.
+
+        allauth would take any account with the address, and the first one if there are
+        several. Whoever is joined to the wrong account gets its groups, so here it must be
+        beyond doubt.
+        """
+        for address in sociallogin.email_addresses:
+            email = address.email.lower()
+            # Some providers send the text "false", which is not falsy.
+            if address.verified is not True:
+                continue
+            if not self.can_authenticate_by_email(sociallogin, email):
+                continue
+            users = get_users_with_email(email)
+            if len(users) == 1 and self._is_owner(users[0], email, sociallogin):
+                user = users[0]
+                # allauth takes the password away from an account without a verified row.
+                EmailAddress.objects.get_or_create(
+                    user=user,
+                    email=email,
+                    defaults={
+                        "verified": True,
+                        "primary": EmailAddress.objects.get_primary(user) is None,
+                    },
+                )
+                return user, email
+        return None
+
+    def _is_owner(self, user: User, email: str, sociallogin: SocialLogin) -> bool:
+        # A former address may belong to someone else by now.
+        if user.email.lower() != email:
+            return False
+        # An address that users enter themselves has a row that is unverified until they
+        # confirm it. Without a row it comes from an admin.
+        if EmailAddress.objects.filter(user=user, email__iexact=email, verified=False).exists():
+            return False
+        # Already linked to another person at this provider, who had the address before.
+        provider = sociallogin.account.provider
+        return not SocialAccount.objects.filter(user=user, provider=provider).exists()
+
+    def pre_social_login(self, request: HttpRequest, sociallogin: SocialLogin) -> None:
+        if sociallogin.is_existing or sociallogin.state.get("process") == AuthProcess.CONNECT:
+            return
+        # allauth would show a sign-up form here that can only refuse the address.
+        if any(get_users_with_email(address.email) for address in sociallogin.email_addresses):
+            messages.error(
+                request,
+                "An account with your email address already exists, but it could not be "
+                "linked to this login. Please log in with your username and password or "
+                "contact an administrator.",
+            )
+            raise ImmediateHttpResponse(redirect("account_login"))
 
     def save_user(self, request: HttpRequest, sociallogin, form=None):
         # The user only exists in the app from the first login on, so this is the

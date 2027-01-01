@@ -46,6 +46,18 @@ class FirstLoginView(LoginRequiredMixin, TemplateView):
     template_name = "accounts/first_login.html"
 
 
+class NoPasswordView(LoginRequiredMixin, TemplateView):
+    """Where allauth sends users without a password who want to change it."""
+
+    template_name = "accounts/no_password.html"
+    request: AuthenticatedHttpRequest
+
+    def get(self, request: AuthenticatedHttpRequest, *args, **kwargs):
+        if request.user.has_usable_password():
+            return redirect("account_change_password")
+        return super().get(request, *args, **kwargs)
+
+
 class InvitationsView(PermissionRequiredMixin, FormView):
     permission_required = "accounts.add_invitation"
     template_name = "accounts/invitations.html"

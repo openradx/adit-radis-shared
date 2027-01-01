@@ -191,10 +191,21 @@ if OIDC_SERVER_URL:
                 "name": OIDC_PROVIDER_NAME,
                 "client_id": OIDC_CLIENT_ID,
                 "secret": OIDC_CLIENT_SECRET,
-                "settings": {"server_url": OIDC_SERVER_URL},
+                "settings": {
+                    "server_url": OIDC_SERVER_URL,
+                    # Join an existing account with the same email address, see
+                    # accounts.adapters. Only for a provider that verifies its addresses.
+                    "email_authentication": True,
+                    # Ask for the password every time: our logout does not end the session
+                    # at the provider, which would let in the next person at the computer.
+                    "auth_params": {"prompt": "login"},
+                },
             }
         ]
     }
+
+# An account joined by its email address stays joined when the address changes.
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 
 # The identity provider is responsible for verifying the email address.
 SOCIALACCOUNT_EMAIL_VERIFICATION = "none"

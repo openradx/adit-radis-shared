@@ -12,10 +12,13 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 import responses
+from allauth.account.models import EmailAddress
+from allauth.socialaccount.models import SocialAccount
 from django.core import mail
 from django.test import Client
 from django.urls import reverse
 
+from adit_radis_shared.accounts.factories import UserFactory
 from adit_radis_shared.accounts.models import User
 from adit_radis_shared.common.models import ProjectSettings
 
@@ -32,7 +35,11 @@ SOCIALACCOUNT_PROVIDERS = {
                 "name": "Example IdP",
                 "client_id": "example-client",
                 "secret": "example-secret",
-                "settings": {"server_url": SERVER_URL},
+                "settings": {
+                    "server_url": SERVER_URL,
+                    "email_authentication": True,
+                    "auth_params": {"prompt": "login"},
+                },
             }
         ]
     }
@@ -48,7 +55,7 @@ USERINFO = {
 }
 
 
-def mock_identity_provider():
+def mock_identity_provider(**userinfo):
     responses.get(
         SERVER_URL + "/.well-known/openid-configuration",
         json={
@@ -62,7 +69,7 @@ def mock_identity_provider():
     # Without an id_token allauth relies solely on the userinfo endpoint,
     # which saves the mock from producing a signed JWT.
     responses.post(TOKEN_URL, json={"access_token": "mock-access-token"})
-    responses.get(USERINFO_URL, json=USERINFO)
+    responses.get(USERINFO_URL, json=USERINFO | userinfo)
 
 
 def provider_form_action(login_page: str) -> str:
@@ -220,3 +227,168 @@ def test_staff_can_log_in_through_the_provider_in_maintenance_mode(client: Clien
     assert response.status_code == 302
     assert response.headers["Location"] == reverse("home")
     assert client.get(reverse("home")).status_code == 200
+
+
+def assert_login_refused(client: Client, response):
+    assert response.status_code == 302
+    assert response.headers["Location"] == reverse("account_login")
+    assert "_auth_user_id" not in client.session
+    assert "could not be linked to this login" in client.get(reverse("account_login")).text
+    assert not SocialAccount.objects.filter(uid=USERINFO["sub"]).exists()
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_provider_is_asked_for_a_fresh_login(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+
+    response = client.post(provider_form_action(client.get(reverse("account_login")).text))
+
+    assert parse_qs(urlparse(response.headers["Location"]).query)["prompt"] == ["login"]
+
+
+@responses.activate
+@pytest.mark.django_db
+@pytest.mark.parametrize("has_row", [True, False])
+def test_existing_account_is_joined_by_its_email_address(client: Client, settings, has_row: bool):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    # Without a row the address comes from an admin, who may have used capitals.
+    user = UserFactory.create(email="Idp-User@example.org", password="my_secret_secret")
+    if has_row:
+        EmailAddress.objects.create(
+            user=user, email="idp-user@example.org", verified=True, primary=True
+        )
+
+    response = login_via_oidc(client)
+
+    assert response.headers["Location"] == reverse("home")
+    assert client.session["_auth_user_id"] == str(user.pk)
+    assert User.objects.count() == 1
+    assert SocialAccount.objects.get(uid=USERINFO["sub"]).user == user
+    address = EmailAddress.objects.get(user=user)
+    assert address.verified and address.primary
+    # The password stays, and no admin has to do anything.
+    user.refresh_from_db()
+    assert user.check_password("my_secret_secret")
+    assert mail.outbox == []
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_joined_account_stays_joined_when_the_address_changes(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    user = UserFactory.create(email=USERINFO["email"])
+    login_via_oidc(client)
+    client.logout()
+
+    responses.reset()
+    mock_identity_provider(email="married@example.org")
+    login_via_oidc(client)
+
+    assert client.session["_auth_user_id"] == str(user.pk)
+    assert User.objects.count() == 1
+
+
+@responses.activate
+@pytest.mark.django_db
+@pytest.mark.parametrize("email_verified", [False, "false", None])
+def test_address_the_provider_did_not_verify_joins_no_account(
+    client: Client, settings, email_verified
+):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider(email_verified=email_verified)
+    UserFactory.create(email=USERINFO["email"])
+
+    assert_login_refused(client, login_via_oidc(client))
+    assert User.objects.count() == 1
+
+
+@responses.activate
+@pytest.mark.django_db
+@pytest.mark.parametrize("first_is_verified", [True, False])
+def test_address_of_several_accounts_joins_none_of_them(
+    client: Client, settings, first_is_verified: bool
+):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    first = UserFactory.create(email=USERINFO["email"])
+    UserFactory.create(email=USERINFO["email"])
+    if first_is_verified:
+        EmailAddress.objects.create(
+            user=first, email=USERINFO["email"], verified=True, primary=True
+        )
+
+    assert_login_refused(client, login_via_oidc(client))
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_address_a_user_entered_without_confirming_it_joins_no_account(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    user = UserFactory.create(email=USERINFO["email"])
+    EmailAddress.objects.create(user=user, email=USERINFO["email"], verified=False, primary=True)
+
+    assert_login_refused(client, login_via_oidc(client))
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_former_address_joins_no_account(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    user = UserFactory.create(email="new@example.org")
+    EmailAddress.objects.create(user=user, email=USERINFO["email"], verified=True, primary=True)
+
+    assert_login_refused(client, login_via_oidc(client))
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_account_of_another_person_at_the_provider_is_not_joined(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    user = UserFactory.create(email=USERINFO["email"])
+    SocialAccount.objects.create(user=user, provider="oidc", uid="somebody-else")
+
+    assert_login_refused(client, login_via_oidc(client))
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_accounts_are_not_joined_when_the_setting_is_off(client: Client, settings):
+    app = SOCIALACCOUNT_PROVIDERS["openid_connect"]["APPS"][0]
+    app = app | {"settings": {"server_url": SERVER_URL}}
+    settings.SOCIALACCOUNT_PROVIDERS = {"openid_connect": {"APPS": [app]}}
+    mock_identity_provider()
+    UserFactory.create(email=USERINFO["email"])
+
+    assert_login_refused(client, login_via_oidc(client))
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_provider_account_cannot_get_a_password(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    login_via_oidc(client)
+    mail.outbox.clear()
+
+    assert "Change Password" not in client.get(reverse("profile")).text
+    # allauth sends users without a password from the one page to the other.
+    response = client.get(reverse("account_change_password"), follow=True)
+    assert "has no password here" in response.text
+    new_password = {"password1": "my_secret_secret", "password2": "my_secret_secret"}
+    assert client.post(reverse("account_set_password"), new_password).status_code == 405
+
+    client.logout()
+    client.post(reverse("account_reset_password"), {"email": USERINFO["email"]})
+
+    assert len(mail.outbox) == 1
+    assert "has no password" in mail.outbox[0].body
+    assert reverse("account_login") in mail.outbox[0].body
+    assert "/password/reset/key/" not in mail.outbox[0].body
+    assert not User.objects.get(username="idp-user").has_usable_password()

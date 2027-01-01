@@ -3,6 +3,8 @@ from django.urls import include, path
 from . import views
 
 urlpatterns = [
+    # Before allauth, whose page at this address would let the user set a password.
+    path("password/set/", views.NoPasswordView.as_view(), name="account_set_password"),
     path("", include("allauth.urls")),
     path("profile/", views.UserProfileView.as_view(), name="profile"),
     path(

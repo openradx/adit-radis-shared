@@ -39,9 +39,28 @@ admins were informed, and the admins get a mail asking them to put the new user 
 A project that uses these apps needs the settings of the example project
 (`example_project/settings/base.py`): `allauth.socialaccount` and
 `allauth.socialaccount.providers.openid_connect` in `INSTALLED_APPS`, the
-`SOCIALACCOUNT_PROVIDERS` block, `SOCIALACCOUNT_ADAPTER` and `ACCOUNT_SIGNUP_REDIRECT_URL`.
+`SOCIALACCOUNT_PROVIDERS` block, `SOCIALACCOUNT_ADAPTER`,
+`SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT` and `ACCOUNT_SIGNUP_REDIRECT_URL`.
 `allauth.socialaccount` is needed even when no identity provider is offered, because the shared
 login page loads its template tags.
+
+### Rules of the OIDC login
+
+- **Existing accounts** are joined by their email address (`email_authentication`) and keep their
+  password. This needs an `email_verified` of `true` from the provider; for the users of an LDAP
+  directory turn on "Trust Email" in Keycloak. It also needs exactly one account with the address, whose address is confirmed or was entered by an admin, and that
+  is not yet linked to another user of the provider. Otherwise the login page tells the user that
+  the account could not be linked. An admin then corrects the users, the email addresses or the
+  social accounts in the Django admin. Turn `email_authentication` off for a provider that lets
+  its users enter any address.
+- **Accounts without a password**, as the first OIDC login creates them, can't get one by
+  themselves, neither on a page nor with a password reset mail. So whoever is locked at the
+  provider can't log in any more. This does not hold for a joined account that still has its
+  password, and API tokens stay valid, too: deactivate the user in the Django admin for that.
+- **Every login asks for the password** (`"auth_params": {"prompt": "login"}`), as the logout does
+  not end the session at the provider. At a shared computer Keycloak suggests the previous user;
+  the next one clicks the restart icon beside the name. This prevents mix-ups, but is no barrier
+  for someone who manipulates the address of the login.
 
 ## Invitations
 
