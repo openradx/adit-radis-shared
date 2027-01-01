@@ -39,7 +39,7 @@ After the first login through the identity provider the user lands on a page say
 admins were informed, and the admins get a mail asking them to put the new user into a group.
 
 A project that uses these apps needs the settings of the example project
-(`example_project/settings/base.py`): `allauth.socialaccount` and
+(`example_project/example_project/settings/base.py`): `allauth.socialaccount` and
 `allauth.socialaccount.providers.openid_connect` in `INSTALLED_APPS`, the
 `SOCIALACCOUNT_PROVIDERS` block, `SOCIALACCOUNT_ADAPTER`,
 `SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT` and `ACCOUNT_SIGNUP_REDIRECT_URL`.

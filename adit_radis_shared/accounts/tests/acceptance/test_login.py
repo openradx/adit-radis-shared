@@ -39,5 +39,5 @@ def test_inactive_user_returns_to_the_page_after_a_new_login(live_server: LiveSe
     page.wait_for_url("**/accounts/login/?next=/accounts/profile/")
     page.get_by_label("Username").fill(user.username)
     page.get_by_label("Password").fill("my_secret_secret")
-    page.get_by_role("button", name="Log in").click()
+    page.get_by_role("button", name="Log In", exact=True).click()
     expect(page).to_have_url(live_server.url + "/accounts/profile/")
