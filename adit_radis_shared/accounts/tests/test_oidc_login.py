@@ -576,10 +576,13 @@ def test_django_admin_uses_the_login_page_with_the_provider(client: Client, sett
 
 @responses.activate
 @pytest.mark.django_db
-def test_taken_address_entered_by_the_user_points_to_an_administrator(client: Client, settings):
+@pytest.mark.parametrize("address", ["taken@example.org", "Taken@Example.org"])
+def test_taken_address_entered_by_the_user_points_to_an_administrator(
+    client: Client, settings, address: str
+):
     settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
     mock_identity_provider(email=None, email_verified=None)
-    UserFactory.create(email="taken@example.org")
+    UserFactory.create(email=address)
     login_via_oidc(client)
 
     response = client.post(
