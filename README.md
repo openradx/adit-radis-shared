@@ -122,7 +122,8 @@ named under "OIDC login during development" and "Session timeout":
   backend would give users the permissions of all their groups instead of the active one
 - **Production**: copy `ALLAUTH_TRUSTED_PROXY_COUNT` from `production.py`. Otherwise all users share one
   limit for logins, and ten wrong passwords within a minute lock out everyone. With another proxy in
-  front of Caddy, Caddy must trust it (`trusted_proxies`) and the count is 2
+  front of Caddy, Caddy must trust it (`trusted_proxies`) and the count is 2. The logins are counted in
+  the cache, so without a shared one in `CACHES`, such as the database, each web replica has its own limit
 - **Templates**: replace the URL names `auth_login` with `account_login`, `auth_logout` with
   `account_logout`, and remove the link to `registration_register`, as nobody can sign up without an
   invitation. Add a link to `invitations` to an own admin section, for users with

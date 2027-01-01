@@ -27,7 +27,11 @@ class InvitationForm(forms.ModelForm):
 
     def clean_email(self) -> str:
         email: str = self.cleaned_data["email"]
-        if User.objects.filter(email__iexact=email).exists():
+        # The sign up refuses both, so nobody could use the invitation.
+        if (
+            User.objects.filter(email__iexact=email).exists()
+            or EmailAddress.objects.filter(email__iexact=email).exists()
+        ):
             raise forms.ValidationError("An account with this email address already exists.")
         pending = Invitation.objects.filter(
             email__iexact=email, accepted=None, expires__gt=timezone.now()
