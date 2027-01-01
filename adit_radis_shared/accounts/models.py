@@ -22,7 +22,7 @@ class User(AbstractUser):
     )
 
     class Meta(AbstractUser.Meta):
-        # Upper() is what iexact lookups use, by which allauth finds the users.
+        # Upper() is what iexact lookups use, by which allauth finds the user who logs in.
         constraints = [
             models.UniqueConstraint(
                 Upper("username"),

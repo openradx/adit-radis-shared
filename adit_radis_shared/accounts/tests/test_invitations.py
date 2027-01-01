@@ -471,6 +471,18 @@ def test_signup_ignores_an_email_in_the_address(client: Client):
 
 
 @pytest.mark.django_db
+def test_signup_refuses_an_address_an_admin_entered_with_capitals(client: Client):
+    invitation = Invitation.objects.create(email="invited@example.org")
+    client.get(mailed_url(invitation))
+    UserFactory.create(email="Invited@Example.org")
+
+    response = client.post(reverse("account_signup"), SIGNUP_DATA)
+
+    assert "already registered with this email address" in response.text
+    assert not User.objects.filter(username="invited").exists()
+
+
+@pytest.mark.django_db
 def test_invitation_cannot_be_used_twice(client: Client):
     invitation = Invitation.objects.create(email="new.user@example.org")
     client.get(accept_url(invitation))

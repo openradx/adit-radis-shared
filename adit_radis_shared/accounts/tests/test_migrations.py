@@ -80,15 +80,19 @@ def test_0013_backfill_email_addresses(migrator_ext: Migrator):
     owner = User.objects.create(username="owner", email="Taken@Example.org")
     former = User.objects.create(username="former", email="new@example.org")
     EmailAddress.objects.create(user=former, email="taken@example.org", verified=True, primary=True)
+    kai = User.objects.create(username="kai", email="kai@example.org")
+    look_alike = User.objects.create(username="look_alike", email="\N{KELVIN SIGN}ai@example.org")
 
     new_state = migrator_ext.apply_tested_migration(("accounts", "0013_backfill_email_addresses"))
 
     EmailAddress = new_state.apps.get_model("account", "EmailAddress")
-    assert EmailAddress.objects.count() == 5
+    assert EmailAddress.objects.count() == 7
     address = EmailAddress.objects.get(user_id=alone.pk)
     assert (address.email, address.verified, address.primary) == ("alone@example.org", True, True)
     # Only one user can have a verified row for an address.
     assert EmailAddress.objects.get(user_id=owner.pk).verified is False
+    # Python considers these two the same, unlike the database.
+    assert not EmailAddress.objects.filter(user_id__in=[kai.pk, look_alike.pk], verified=True)
     assert not EmailAddress.objects.filter(user_id=without.pk).exists()
     # Nobody knows whether an inactive user ever confirmed the address.
     assert EmailAddress.objects.get(user_id=inactive.pk).verified is False
