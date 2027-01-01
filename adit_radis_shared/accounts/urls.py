@@ -9,6 +9,11 @@ urlpatterns = [
     # someone else on their account.
     path("email/", views.not_available, name="account_email"),
     path("confirm-email/<str:key>/", views.not_available, name="account_confirm_email"),
+    # Before allauth, whose page at this address would let users connect another login with
+    # their account.
+    path("3rdparty/", views.not_available, name="socialaccount_connections"),
+    # Before allauth, whose view ends in a server error when the provider can't be reached.
+    path("oidc/<str:provider_id>/login/", views.provider_login, name="openid_connect_login"),
     path("", include("allauth.urls")),
     path("profile/", views.UserProfileView.as_view(), name="profile"),
     path(

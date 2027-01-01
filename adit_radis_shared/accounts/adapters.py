@@ -8,8 +8,9 @@ from allauth.socialaccount.models import SocialAccount, SocialLogin
 from allauth.socialaccount.providers.base import AuthProcess
 from django.contrib import messages
 from django.contrib.auth.models import AbstractBaseUser
+from django.db import transaction
 from django.db.models import Q
-from django.http import HttpRequest
+from django.http import Http404, HttpRequest
 from django.shortcuts import redirect
 from django.urls import reverse
 
@@ -23,6 +24,21 @@ def get_users_with_email(email: str) -> list[User]:
         User.objects.filter(
             Q(email__iexact=email) | Q(emailaddress__email__iexact=email)
         ).distinct()
+    )
+
+
+def add_verified_email(user: User, email: str) -> None:
+    """Add the row of allauth for an address that has none, which is one from an admin.
+
+    allauth would add an unverified one. A row that exists stays as it is.
+    """
+    EmailAddress.objects.get_or_create(
+        user=user,
+        email=email.lower(),
+        defaults={
+            "verified": True,
+            "primary": EmailAddress.objects.get_primary(user) is None,
+        },
     )
 
 
@@ -48,6 +64,12 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
     def is_open_for_signup(self, request: HttpRequest, sociallogin) -> bool:
         return True
 
+    def populate_user(self, request: HttpRequest, sociallogin: SocialLogin, data: dict[str, Any]):
+        # Some providers send the text "false", which is not falsy and can't be saved.
+        for address in sociallogin.email_addresses:
+            address.verified = address.verified is True
+        return super().populate_user(request, sociallogin, data)
+
     def authenticate_by_email(self, sociallogin: SocialLogin) -> tuple[User, str] | None:
         """Find the existing account that the login through the provider belongs to.
 
@@ -57,8 +79,7 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         """
         for address in sociallogin.email_addresses:
             email = address.email.lower()
-            # Some providers send the text "false", which is not falsy.
-            if address.verified is not True:
+            if not address.verified:
                 continue
             if not self.can_authenticate_by_email(sociallogin, email):
                 continue
@@ -66,14 +87,7 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
             if len(users) == 1 and self._is_owner(users[0], email, sociallogin):
                 user = users[0]
                 # allauth takes the password away from an account without a verified row.
-                EmailAddress.objects.get_or_create(
-                    user=user,
-                    email=email,
-                    defaults={
-                        "verified": True,
-                        "primary": EmailAddress.objects.get_primary(user) is None,
-                    },
-                )
+                add_verified_email(user, email)
                 return user, email
         return None
 
@@ -82,10 +96,9 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         if user.email.lower() != email:
             return False
         # An address without a row comes from an admin. An unverified row is there if several
-        # users shared the address, if someone signed up with a copied invitation link, or if
-        # the provider sent the address unverified or not at all, so that the user could enter
-        # any. For a password reset allauth also adds one to the address from an admin. That is
-        # refused, too, as it can't be told apart for certain.
+        # users shared the address, if someone signed up with a copied invitation link, if the
+        # user was inactive when the rows were introduced, or if the provider sent the address
+        # unverified or not at all, so that the user could enter any.
         if EmailAddress.objects.filter(user=user, email__iexact=email, verified=False).exists():
             return False
         # Already linked to another person at this provider, who had the address before.
@@ -93,7 +106,11 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         return not SocialAccount.objects.filter(user=user, provider=provider).exists()
 
     def pre_social_login(self, request: HttpRequest, sociallogin: SocialLogin) -> None:
-        if sociallogin.is_existing or sociallogin.state.get("process") == AuthProcess.CONNECT:
+        # Whoever sits down at the open browser of someone else could connect their own login
+        # with that account, and keep the access. The rules of _is_owner don't apply there.
+        if sociallogin.state.get("process") == AuthProcess.CONNECT:
+            raise Http404
+        if sociallogin.is_existing:
             return
         # allauth would show a sign-up form here that can only refuse the address.
         if any(get_users_with_email(address.email) for address in sociallogin.email_addresses):
@@ -108,7 +125,8 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
     def save_user(self, request: HttpRequest, sociallogin, form=None):
         # The user only exists in the app from the first login on, so this is the
         # earliest moment an admin can put them into a group.
-        user = super().save_user(request, sociallogin, form)
+        with transaction.atomic():
+            user = super().save_user(request, sociallogin, form)
         # Without a group the new user cannot use the page they were heading for, so
         # they are sent to ACCOUNT_SIGNUP_REDIRECT_URL, which allauth only falls back
         # to when the login carries no next address.

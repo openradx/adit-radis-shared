@@ -40,9 +40,8 @@ admins were informed, and the admins get a mail asking them to put the new user 
 
 A project that uses these apps needs the settings of the example project
 (`example_project/example_project/settings/base.py`): `allauth.socialaccount` and
-`allauth.socialaccount.providers.openid_connect` in `INSTALLED_APPS`, the
-`SOCIALACCOUNT_PROVIDERS` block, `SOCIALACCOUNT_ADAPTER`,
-`SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT` and `ACCOUNT_SIGNUP_REDIRECT_URL`.
+`allauth.socialaccount.providers.openid_connect` in `INSTALLED_APPS`, all `SOCIALACCOUNT_*` and
+`OIDC_*` settings and `ACCOUNT_SIGNUP_REDIRECT_URL`.
 `allauth.socialaccount` is needed even when no identity provider is offered, because the shared
 login page loads its template tags.
 
@@ -52,11 +51,15 @@ login page loads its template tags.
   password. The provider must send `email_verified` as `true`; for the users of an LDAP directory
   turn on "Trust Email" in Keycloak. Exactly one account may have the address, it must not be
   linked to another user of the provider yet, and its address must be verified. One that an admin
-  entered counts as verified until the user asks for a password reset, one from an invitation
-  only if the user signed up with the link in the mail. Otherwise the login page tells the user
+  entered counts as verified, one from an invitation only if the user signed up with the link in
+  the mail. Otherwise the login page tells the user
   that the account could not be linked. An admin can then correct the users, the
   email addresses (also mark them as verified) or the social accounts in the Django admin. Turn
   `email_authentication` off for a provider that lets its users enter any address.
+- **Nobody can connect a login with an account by themselves**, as someone else at an open browser
+  could otherwise keep the access to it. An admin can remove a wrong one in the Django admin
+  (social accounts).
+- **The Django admin** has no login page of its own any more, as an admin may have no password.
 - **Accounts without a password**, as the first OIDC login creates them, can't get one by
   themselves, neither on a page nor with a password reset mail. So whoever is locked at the
   provider can't log in any more. This does not hold for a joined account that still has its

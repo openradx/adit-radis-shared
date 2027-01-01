@@ -1,5 +1,6 @@
 import logging
 
+from allauth.socialaccount.providers.openid_connect.views import login as openid_connect_login
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.mixins import AccessMixin, LoginRequiredMixin, PermissionRequiredMixin
@@ -9,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views import View
 from django.views.generic import FormView, TemplateView
+from requests import RequestException
 
 from adit_radis_shared.common.types import AuthenticatedHttpRequest
 from adit_radis_shared.common.utils.htmx_triggers import trigger_toast
@@ -23,6 +25,19 @@ logger = logging.getLogger(__name__)
 def not_available(request: HttpRequest, **kwargs):
     """Takes the place of an allauth page that the project does not offer."""
     raise Http404
+
+
+def provider_login(request: HttpRequest, provider_id: str):
+    try:
+        return openid_connect_login(request, provider_id)
+    except RequestException:
+        logger.exception("Could not reach the identity provider %s", provider_id)
+        messages.error(
+            request,
+            "The login service can't be reached at the moment. Please try again later. If you "
+            "have a password here, you can log in with it.",
+        )
+        return redirect("account_login")
 
 
 class UserProfileView(LoginRequiredMixin, AccessMixin, TemplateView):

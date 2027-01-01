@@ -15,8 +15,11 @@ import responses
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
 from django.core import mail
+from django.db import DatabaseError
 from django.test import Client
 from django.urls import reverse
+from pytest_mock import MockerFixture
+from requests import ConnectionError
 
 from adit_radis_shared.accounts.factories import UserFactory
 from adit_radis_shared.accounts.invitations import sign_mailed_link
@@ -429,3 +432,118 @@ def test_provider_account_cannot_get_a_password(client: Client, settings):
     assert reverse("account_login") in mail.outbox[0].body
     assert "/password/reset/key/" not in mail.outbox[0].body
     assert not User.objects.get(username="idp-user").has_usable_password()
+
+
+@responses.activate
+@pytest.mark.django_db
+@pytest.mark.parametrize("completed", [False, True])
+def test_password_reset_does_not_keep_an_account_from_being_joined(
+    client: Client, settings, completed: bool
+):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    user = UserFactory.create(email="Idp-User@example.org")
+    # Anyone can ask for it.
+    visitor = Client()
+    visitor.post(reverse("account_reset_password"), {"email": USERINFO["email"]})
+    if completed:
+        link = re.search(r"http://testserver(\S+/password/reset/key/\S+)", str(mail.outbox[0].body))
+        assert link
+        form_url = visitor.get(link.group(1)).headers["Location"]
+        new_password = {"password1": "my_secret_secret", "password2": "my_secret_secret"}
+        visitor.post(form_url, new_password)
+        user.refresh_from_db()
+        assert user.check_password("my_secret_secret")
+
+    login_via_oidc(client)
+
+    assert client.session["_auth_user_id"] == str(user.pk)
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_password_reset_verifies_no_shared_address(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    UserFactory.create(email=USERINFO["email"])
+    UserFactory.create(email=USERINFO["email"])
+
+    client.post(reverse("account_reset_password"), {"email": USERINFO["email"]})
+
+    assert not EmailAddress.objects.filter(verified=True).exists()
+    assert_login_refused(client, login_via_oidc(client))
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_nobody_can_connect_their_login_with_the_account_of_someone_else(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    client.force_login(UserFactory.create(email="owner@example.org"))
+
+    assert client.get(reverse("socialaccount_connections")).status_code == 404
+    login_url = reverse("openid_connect_login", kwargs={"provider_id": "oidc"})
+    response = client.post(login_url, query_params={"process": "connect"})
+    state = parse_qs(urlparse(response.headers["Location"]).query)["state"][0]
+    response = client.get(
+        reverse("openid_connect_callback", kwargs={"provider_id": "oidc"}),
+        {"code": "mock-authorization-code", "state": state},
+    )
+
+    assert response.status_code == 404
+    assert not SocialAccount.objects.exists()
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_new_user_whose_address_is_sent_as_the_text_false(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider(email_verified="false")
+
+    response = login_via_oidc(client)
+
+    assert response.headers["Location"] == reverse("first_login")
+    assert EmailAddress.objects.get(user__username="idp-user").verified is False
+    assert len(mail.outbox) == 1
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_failed_first_login_leaves_no_user_behind(client: Client, settings, mocker: MockerFixture):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    mocker.patch("allauth.socialaccount.models.setup_user_email", side_effect=DatabaseError)
+
+    with pytest.raises(DatabaseError):
+        login_via_oidc(client)
+
+    # Otherwise the next login would not tell the admins about the new user any more.
+    assert not User.objects.exists()
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_unreachable_provider_leads_back_to_the_login_page(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    responses.get(SERVER_URL + "/.well-known/openid-configuration", body=ConnectionError("down"))
+
+    action = provider_form_action(client.get(reverse("account_login")).text)
+    response = client.post(action, follow=True)
+
+    assert response.redirect_chain == [(reverse("account_login"), 302)]
+    assert "be reached at the moment" in response.text
+
+
+@pytest.mark.django_db
+def test_django_admin_uses_the_login_page_with_the_provider(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    user_page = reverse("admin:accounts_user_changelist")
+
+    response = client.get(user_page, follow=True)
+
+    assert response.redirect_chain[-1][0].startswith(reverse("account_login"))
+    action = html.unescape(provider_form_action(response.text))
+    assert parse_qs(urlparse(action).query)["next"] == [user_page]
+
+    client.force_login(UserFactory.create())
+    assert client.get(user_page, follow=True).status_code == 403
