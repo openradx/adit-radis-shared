@@ -71,12 +71,17 @@ login page loads its template tags.
 Users are logged out after `SESSION_TIMEOUT_MINUTES` (default 60) without a request, and when they
 close the browser, however they logged in. API tokens are not affected. What is still open in the
 browser stays visible until the next click, and a browser that restores its last session may also
-restore the login, as long as the time is not up. Messages over a WebSocket don't count as activity.
+restore the login, as long as the time is not up.
 
 A project needs the following settings of the example project: `SESSION_COOKIE_AGE`,
 `SESSION_EXPIRE_AT_BROWSER_CLOSE`, `ACCOUNT_SESSION_REMEMBER` and, after `HtmxMiddleware`, the
 `SessionTimeoutMiddleware`. Sessions must be stored in the database, as they are by default. Don't
 use `SESSION_SAVE_EVERY_REQUEST` instead: parallel requests would overwrite each other's session data.
+
+An open WebSocket outlives the session, and its messages don't count as activity. A consumer must
+load the session from the database for each message, refuse the message if the session has expired,
+and otherwise move its expiry date. Logins from before the update keep their old expiry date until the
+next request, so delete all sessions once: `Session.objects.all().delete()` in the Django shell.
 
 ## Invitations
 
