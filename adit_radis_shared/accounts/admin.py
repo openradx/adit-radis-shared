@@ -1,3 +1,4 @@
+from allauth.account.models import EmailAddress
 from django.contrib import admin
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
 from django.contrib.auth.forms import UserChangeForm
@@ -31,6 +32,13 @@ class MyUserAdmin(UserAdmin):
         ),
     )
     change_form_template = "loginas/change_form.html"
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        # allauth would otherwise still know the user by the former address, which may
+        # belong to someone else by now.
+        if change and "email" in form.changed_data:
+            EmailAddress.objects.filter(user=obj).delete()
 
 
 admin.site.register(User, MyUserAdmin)

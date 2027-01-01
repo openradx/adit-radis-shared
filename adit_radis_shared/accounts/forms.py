@@ -1,6 +1,6 @@
 from typing import cast
 
-from allauth.account.forms import SignupForm
+from allauth.account.forms import ResetPasswordForm, SignupForm
 from allauth.account.models import EmailAddress
 from allauth.core import context
 from django import forms
@@ -81,6 +81,20 @@ class InvitationSignupForm(SignupForm):
         forget_invitation(request)
         send_new_user_mail_to_admins(request, user)
         return user
+
+
+class PasswordResetForm(ResetPasswordForm):
+    def clean_email(self) -> str:
+        email = super().clean_email()
+        # allauth also finds users by a former address, which may belong to someone else by
+        # now. The comparison in Python leaves out look-alikes such as a dotless i, which
+        # the database may treat as equal.
+        self.users = [
+            user
+            for user in User.objects.filter(email__iexact=email, is_active=True)
+            if user.email.lower() == email.lower()
+        ]
+        return email
 
 
 class GroupAdminForm(forms.ModelForm):

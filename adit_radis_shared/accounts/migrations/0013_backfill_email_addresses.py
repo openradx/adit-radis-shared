@@ -8,12 +8,9 @@ def backfill_email_addresses(apps, schema_editor):
     sign up through allauth would have created, marked verified: the former
     registration confirmed the address with its activation mail.
 
-    An address that several users share stays unverified for all of them.
-    allauth's password reset sends its link only to the users with a verified
-    row once one exists, so a single verified row would cut the others off;
-    with all rows unverified every one of them still gets the link. Nothing
-    else depends on the flag here (ACCOUNT_EMAIL_VERIFICATION is "none" and
-    users log in by username).
+    An address that several users share stays unverified for all of them, as
+    allauth allows only one verified row per address and nobody can say whose
+    it would be.
     """
     User = apps.get_model("accounts", "User")
     EmailAddress = apps.get_model("account", "EmailAddress")

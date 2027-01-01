@@ -15,6 +15,9 @@ New users with a username and password can only sign up with an invitation. User
 enter an email address. The invitee gets a mail with a link to the sign-up page that is valid
 for `INVITATION_VALID_DAYS`. After the sign up the admins get a mail, as only they can put the new user into a group.
 
+Only an admin can change the email address of a user, in the Django admin. A password reset goes to
+this address, and everyone who has it gets a link for their own account.
+
 ## Available apps
 
 ### adit_radis_shared.common
