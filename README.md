@@ -12,7 +12,9 @@ adit-radis-shared has an example app. To start it (for development):
 
 The dev compose file contains a Keycloak service that serves as identity provider. It imports
 the realm in the `keycloak` folder on startup, including a client and a user (`kc-user` /
-`kc-user`). The Keycloak admin interface is served under <http://keycloak.local:8090>.
+`kc-user`). The Keycloak admin interface is served under <http://keycloak.local:8090>, in a git
+worktree with the port from `KEYCLOAK_DEV_PORT` in its `.env`. The client accepts the example
+project on any port of `localhost`.
 
 In production the identity provider is a separate service that is not part of this stack, so
 Keycloak is only started when its compose profile is enabled:
@@ -31,7 +33,7 @@ of the host:
 
 The OIDC login is only offered when `OIDC_SERVER_URL` is set in the `.env` file; it is
 empty in `example.env`, so set it to the realm URL given there when you start the stack
-with the `keycloak` profile.
+with the `keycloak` profile. The port in it must be the one of `KEYCLOAK_DEV_PORT`.
 
 After the first login through the identity provider the user lands on a page saying that the
 admins were informed, and the admins get a mail asking them to put the new user into a group.
