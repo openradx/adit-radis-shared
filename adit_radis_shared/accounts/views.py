@@ -106,7 +106,10 @@ class InvitationCancelView(PermissionRequiredMixin, View):
 
     def post(self, request: AuthenticatedHttpRequest, pk: int):
         invitation = get_object_or_404(Invitation, pk=pk, accepted=None)
-        invitation.delete()
+        # Filtered again, as the invitee may sign up at the same moment.
+        deleted, _ = Invitation.objects.filter(pk=pk, accepted=None).delete()
+        if not deleted:
+            raise Http404
         messages.success(request, f"Invitation to {invitation.email} canceled.")
         return redirect("invitations")
 
