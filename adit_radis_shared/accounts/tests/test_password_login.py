@@ -2,9 +2,11 @@
 
 import pytest
 from allauth.account.models import EmailAddress
+from django.contrib.auth.hashers import make_password
 from django.core import mail
 from django.test import Client
 from django.urls import reverse
+from pytest_mock import MockerFixture
 
 from adit_radis_shared.accounts.factories import AdminUserFactory, GroupFactory, UserFactory
 from adit_radis_shared.accounts.models import User
@@ -59,6 +61,30 @@ def test_deactivated_user_lands_on_the_inactive_page(client: Client):
 
     assert response.headers["Location"] == reverse("account_inactive")
     assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+def test_password_change_does_not_undo_a_deactivation(client: Client, mocker: MockerFixture):
+    user = UserFactory.create(password="my_secret_secret")
+    client.force_login(user)
+
+    def deactivate_meanwhile(password):
+        User.objects.filter(pk=user.pk).update(is_active=False)
+        return make_password(password)
+
+    mocker.patch("django.contrib.auth.base_user.make_password", deactivate_meanwhile)
+    client.post(
+        reverse("account_change_password"),
+        {
+            "oldpassword": "my_secret_secret",
+            "password1": "another_secret_secret",
+            "password2": "another_secret_secret",
+        },
+    )
+
+    user.refresh_from_db()
+    assert user.check_password("another_secret_secret")
+    assert not user.is_active
 
 
 @pytest.mark.django_db

@@ -107,11 +107,13 @@ def test_invitation_survives_a_failing_mail_server(client: Client, mocker: Mocke
 def test_existing_user_cannot_be_invited(client: Client):
     client.force_login(create_inviter())
     existing = UserFactory.create(email="already@example.org")
+    EmailAddress.objects.create(user=existing, email="other@example.org")
 
-    response = client.post(reverse("invitations"), {"email": existing.email})
+    for email in ("Already@example.org", "Other@example.org"):
+        response = client.post(reverse("invitations"), {"email": email})
 
-    assert response.status_code == 200
-    assert "already exists" in response.text
+        assert response.status_code == 200
+        assert "already exists" in response.text
     assert not Invitation.objects.exists()
     assert not mail.outbox
 
