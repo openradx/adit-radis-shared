@@ -50,13 +50,16 @@ def test_0013_backfill_email_addresses(migrator_ext: Migrator):
     second = User.objects.create(username="second", email="shared@example.org")
     alone = User.objects.create(username="alone", email="Alone@Example.org")
     without = User.objects.create(username="without", email="")
+    inactive = User.objects.create(
+        username="inactive", email="inactive@example.org", is_active=False
+    )
     done = User.objects.create(username="done", email="done@example.org")
     EmailAddress.objects.create(user=done, email="done@example.org", verified=False, primary=True)
 
     new_state = migrator_ext.apply_tested_migration(("accounts", "0013_backfill_email_addresses"))
 
     EmailAddress = new_state.apps.get_model("account", "EmailAddress")
-    assert EmailAddress.objects.count() == 4
+    assert EmailAddress.objects.count() == 5
     address = EmailAddress.objects.get(user_id=alone.pk)
     assert (address.email, address.verified, address.primary) == ("alone@example.org", True, True)
     # A shared address stays unverified for every user, as nobody can say whose it is.
@@ -68,6 +71,8 @@ def test_0013_backfill_email_addresses(migrator_ext: Migrator):
             True,
         )
     assert not EmailAddress.objects.filter(user_id=without.pk).exists()
+    # Nobody knows whether an inactive user ever confirmed the address.
+    assert EmailAddress.objects.get(user_id=inactive.pk).verified is False
     # A row that already exists is left alone, whatever it looks like.
     assert EmailAddress.objects.get(user_id=done.pk).verified is False
 

@@ -5,8 +5,12 @@ from django.db import migrations
 
 def backfill_email_addresses(apps, schema_editor):
     """Give every existing user with an email address the allauth row that a
-    sign up through allauth would have created, marked verified: the former
-    registration confirmed the address with its activation mail.
+    sign up through allauth would have created. It is marked verified if the
+    user is active: an admin created or approved the account, and the former
+    registration confirmed the address with its activation mail before that.
+
+    Anyone could register with any address, so the one of an inactive user stays
+    unverified. The user may never have opened the activation mail.
 
     An address that several users share stays unverified for all of them, as
     allauth allows only one verified row per address and nobody can say whose
@@ -25,7 +29,7 @@ def backfill_email_addresses(apps, schema_editor):
         if EmailAddress.objects.filter(user=user).exists():
             continue
         email = user.email.lower()
-        verified = users_per_email[email] == 1 and email not in verified_emails
+        verified = user.is_active and users_per_email[email] == 1 and email not in verified_emails
         EmailAddress.objects.create(user=user, email=email, verified=verified, primary=True)
 
 

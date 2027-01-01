@@ -8,8 +8,7 @@
 {% block content %}
     <p>
         Invited users receive an email with a link to the sign-up page. After they signed
-        up, an administrator still has to activate the account and assign a group — the
-        button on a signed up row leads directly there.
+        up, an administrator still has to activate the account and assign a group.
     </p>
     <form method="post" action="{% url 'invitations' %}" class="mb-4">
         {% csrf_token %}
@@ -36,7 +35,7 @@
                     <td>{{ invitation.expires|date:"SHORT_DATETIME_FORMAT" }}</td>
                     <td>{{ invitation.status }}</td>
                     <td>
-                        {% if invitation.status == "Signed up" and invitation.user %}
+                        {% if invitation.status == "Signed up" and user.is_staff and perms.accounts.change_user %}
                             <a class="btn btn-sm btn-outline-secondary"
                                href="{% url 'admin:accounts_user_change' invitation.user.pk %}">Activate user</a>
                         {% endif %}

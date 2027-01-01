@@ -162,12 +162,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 # A custom authentication backend that supports a single currently active group.
-# allauth's backend lets a deactivated user reach the "account inactive" page
-# instead of a failed login; the group handling stays the same for everyone.
-AUTHENTICATION_BACKENDS = [
-    "adit_radis_shared.accounts.backends.ActiveGroupModelBackend",
-    "allauth.account.auth_backends.AuthenticationBackend",
-]
+AUTHENTICATION_BACKENDS = ["adit_radis_shared.accounts.backends.ActiveGroupModelBackend"]
 
 # Where to redirect to after login
 LOGIN_REDIRECT_URL = "home"
