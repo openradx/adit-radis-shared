@@ -52,8 +52,9 @@ login page loads its template tags.
   password. The provider must send `email_verified` as `true`; for the users of an LDAP directory
   turn on "Trust Email" in Keycloak. Exactly one account may have the address, it must not be
   linked to another user of the provider yet, and its address must be verified. One that an admin
-  entered counts as verified until the user asks for a password reset. Otherwise the login page
-  tells the user that the account could not be linked. An admin can then correct the users, the
+  entered counts as verified until the user asks for a password reset, one from an invitation
+  only if the user signed up with the link in the mail. Otherwise the login page tells the user
+  that the account could not be linked. An admin can then correct the users, the
   email addresses (also mark them as verified) or the social accounts in the Django admin. Turn
   `email_authentication` off for a provider that lets its users enter any address.
 - **Accounts without a password**, as the first OIDC login creates them, can't get one by

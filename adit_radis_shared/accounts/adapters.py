@@ -82,9 +82,10 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         if user.email.lower() != email:
             return False
         # An address without a row comes from an admin. An unverified row is there if several
-        # users shared the address, or if the provider sent it unverified or not at all, so
-        # that the user could enter any. For a password reset allauth also adds one to the
-        # address from an admin. That is refused, too, as it can't be told apart for certain.
+        # users shared the address, if someone signed up with a copied invitation link, or if
+        # the provider sent the address unverified or not at all, so that the user could enter
+        # any. For a password reset allauth also adds one to the address from an admin. That is
+        # refused, too, as it can't be told apart for certain.
         if EmailAddress.objects.filter(user=user, email__iexact=email, verified=False).exists():
             return False
         # Already linked to another person at this provider, who had the address before.

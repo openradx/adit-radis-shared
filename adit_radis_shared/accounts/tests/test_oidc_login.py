@@ -19,7 +19,8 @@ from django.test import Client
 from django.urls import reverse
 
 from adit_radis_shared.accounts.factories import UserFactory
-from adit_radis_shared.accounts.models import User
+from adit_radis_shared.accounts.invitations import sign_mailed_link
+from adit_radis_shared.accounts.models import Invitation, User
 from adit_radis_shared.common.models import ProjectSettings
 
 SERVER_URL = "https://idp.example/realms/example-project"
@@ -333,6 +334,42 @@ def test_address_a_user_entered_without_confirming_it_joins_no_account(client: C
     EmailAddress.objects.create(user=user, email=USERINFO["email"], verified=False, primary=True)
 
     assert_login_refused(client, login_via_oidc(client))
+
+
+@responses.activate
+@pytest.mark.django_db
+@pytest.mark.parametrize("mailed", [True, False])
+def test_invited_account_is_only_joined_if_the_link_came_from_the_mail(
+    client: Client, settings, mailed: bool
+):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    invitation = Invitation.objects.create(email=USERINFO["email"])
+    query = {"mail": sign_mailed_link(invitation)} if mailed else None
+    invitee = Client()
+    invitee.get(reverse("invitation_accept", args=[invitation.token], query=query))
+    invitee.post(
+        reverse("account_signup"),
+        {
+            "username": "invited",
+            "first_name": "In",
+            "last_name": "Vited",
+            "phone_number": "12345",
+            "department": "Radiology",
+            "password1": "a-rather-long-password",
+            "password2": "a-rather-long-password",
+        },
+    )
+    user = User.objects.get(username="invited")
+    user.is_active = True
+    user.save()
+
+    response = login_via_oidc(client)
+
+    if mailed:
+        assert client.session["_auth_user_id"] == str(user.pk)
+    else:
+        assert_login_refused(client, response)
 
 
 @responses.activate
