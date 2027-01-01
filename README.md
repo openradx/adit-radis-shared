@@ -20,8 +20,12 @@ invitations page and hand it over. It confirms nothing, as they could use it the
 the admins says so, and the address of the new user stays unverified.
 
 Only an admin can change the email address of a user, in the Django admin. A password reset goes to
-this address, and everyone who has it gets a link for their own account. For this and for the
-invitations a project needs `ACCOUNT_FORMS` as in the settings of the example project.
+this address. For this and for the invitations a project needs `ACCOUNT_FORMS` as in the settings of
+the example project.
+
+The database allows each username and each email address only once, whatever the capitals. Several
+users may have no email address, but they get no mails then, not even to reset the password. So a
+second account of the same person, such as one for administration, needs another address or none.
 
 ## Upgrading from django-registration-redux
 
@@ -47,14 +51,18 @@ What a project has to change when it takes the first version with django-allauth
 - **Waiting registrations**: approve or delete them before the update, as their approval links stop
   working. Afterwards an admin can only activate these users in the Django admin. The email address of
   an inactive user counts as not verified
-- **Usernames that differ only in capitals**: none of these users can log in any more, as allauth ignores
-  the case. Find them in the Django shell, and rename all but one before the update:
+- **Users with the same username or email address**: each may exist only once now, whatever the capitals.
+  Find the duplicates in the Django shell, and change all but one in the Django admin before the update
+  (the email address may also be empty). Otherwise the migration stops with a list of these users
+  before it changes anything in the accounts, and the new version does not start:
 
   ```python
   from django.db.models import Count
-  from django.db.models.functions import Lower
+  from django.db.models.functions import Upper
 
-  User.objects.values(name=Lower("username")).annotate(count=Count("pk")).filter(count__gt=1)
+  for field in ("username", "email"):
+      users = User.objects.exclude(**{field: ""}).values(value=Upper(field))
+      print(field, list(users.annotate(count=Count("pk")).filter(count__gt=1)))
   ```
 
 ## Available apps

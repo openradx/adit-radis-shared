@@ -1,4 +1,5 @@
 import pytest
+from django.core.management.base import CommandError
 from django.db import connection
 from django_test_migrations.migrator import Migrator
 
@@ -40,14 +41,35 @@ def test_0007_convert_institutes_to_groups(migrator_ext: Migrator):
 
 
 @pytest.mark.django_db
+def test_0012_stops_if_users_share_a_username_or_an_email_address(migrator_ext: Migrator):
+    before = ("accounts", "0011_alter_user_department_alter_user_phone_number")
+    User = migrator_ext.apply_initial_migration(before).apps.get_model("accounts", "User")
+    miller = User.objects.create(username="miller", email="miller@example.org")
+    capitals = User.objects.create(username="Miller", email="")
+    admin = User.objects.create(username="miller-admin", email="Miller@Example.org")
+    User.objects.create(username="alone", email="")
+
+    with pytest.raises(CommandError) as error:
+        migrator_ext.apply_tested_migration(("accounts", "0015_unique_username_and_email"))
+
+    assert str(error.value).splitlines()[1:] == [
+        f"- same username: miller (ID {miller.pk}), Miller (ID {capitals.pk})",
+        f"- same email address: miller (ID {miller.pk}), miller-admin (ID {admin.pk})",
+    ]
+    assert "accounts_invitation" not in connection.introspection.table_names()
+
+    User.objects.filter(pk=capitals.pk).update(username="other")
+    User.objects.filter(pk=admin.pk).update(email="")
+    migrator_ext.apply_tested_migration(("accounts", "0015_unique_username_and_email"))
+
+
+@pytest.mark.django_db
 def test_0013_backfill_email_addresses(migrator_ext: Migrator):
     old_state = migrator_ext.apply_initial_migration(
         [("accounts", "0012_invitation"), ("account", "0009_emailaddress_unique_primary_email")]
     )
     User = old_state.apps.get_model("accounts", "User")
     EmailAddress = old_state.apps.get_model("account", "EmailAddress")
-    first = User.objects.create(username="first", email="Shared@Example.org")
-    second = User.objects.create(username="second", email="shared@example.org")
     alone = User.objects.create(username="alone", email="Alone@Example.org")
     without = User.objects.create(username="without", email="")
     inactive = User.objects.create(
@@ -55,6 +77,9 @@ def test_0013_backfill_email_addresses(migrator_ext: Migrator):
     )
     done = User.objects.create(username="done", email="done@example.org")
     EmailAddress.objects.create(user=done, email="done@example.org", verified=False, primary=True)
+    owner = User.objects.create(username="owner", email="Taken@Example.org")
+    former = User.objects.create(username="former", email="new@example.org")
+    EmailAddress.objects.create(user=former, email="taken@example.org", verified=True, primary=True)
 
     new_state = migrator_ext.apply_tested_migration(("accounts", "0013_backfill_email_addresses"))
 
@@ -62,14 +87,8 @@ def test_0013_backfill_email_addresses(migrator_ext: Migrator):
     assert EmailAddress.objects.count() == 5
     address = EmailAddress.objects.get(user_id=alone.pk)
     assert (address.email, address.verified, address.primary) == ("alone@example.org", True, True)
-    # A shared address stays unverified for every user, as nobody can say whose it is.
-    for user in (first, second):
-        address = EmailAddress.objects.get(user_id=user.pk)
-        assert (address.email, address.verified, address.primary) == (
-            "shared@example.org",
-            False,
-            True,
-        )
+    # Only one user can have a verified row for an address.
+    assert EmailAddress.objects.get(user_id=owner.pk).verified is False
     assert not EmailAddress.objects.filter(user_id=without.pk).exists()
     # Nobody knows whether an inactive user ever confirmed the address.
     assert EmailAddress.objects.get(user_id=inactive.pk).verified is False
