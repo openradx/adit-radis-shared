@@ -5,6 +5,10 @@ from . import views
 urlpatterns = [
     # Before allauth, whose page at this address would let the user set a password.
     path("password/set/", views.NoPasswordView.as_view(), name="account_set_password"),
+    # Before allauth, whose pages at these addresses would let users put the address of
+    # someone else on their account.
+    path("email/", views.not_available, name="account_email"),
+    path("confirm-email/<str:key>/", views.not_available, name="account_confirm_email"),
     path("", include("allauth.urls")),
     path("profile/", views.UserProfileView.as_view(), name="profile"),
     path(

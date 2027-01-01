@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.mixins import AccessMixin, LoginRequiredMixin, PermissionRequiredMixin
 from django.core.exceptions import SuspiciousOperation, ValidationError
-from django.http import HttpRequest
+from django.http import Http404, HttpRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views import View
@@ -14,6 +14,11 @@ from adit_radis_shared.common.utils.htmx_triggers import trigger_toast
 from .forms import InvitationForm
 from .invitations import remember_invitation, send_invitation_mail
 from .models import Invitation
+
+
+def not_available(request: HttpRequest, **kwargs):
+    """Takes the place of an allauth page that the project does not offer."""
+    raise Http404
 
 
 class UserProfileView(LoginRequiredMixin, AccessMixin, TemplateView):
