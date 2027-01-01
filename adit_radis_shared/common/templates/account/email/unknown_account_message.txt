@@ -1,0 +1,5 @@
+{% autoescape off %}You or someone else asked to reset the password of an account with the email address {{ email }} on {{ current_site.name }}.
+
+There is no active account with this address. If you have just signed up, an administrator still has to activate your account. If you don't have an account yet, please ask an administrator to invite you.
+
+You can ignore this mail if you did not ask for it.{% endautoescape %}

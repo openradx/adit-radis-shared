@@ -174,7 +174,10 @@ def test_accepted_invitation_cannot_be_canceled(client: Client):
 
 @pytest.mark.django_db
 def test_invitations_page_follows_the_whole_onboarding(client: Client):
-    client.force_login(create_inviter())
+    admin = create_inviter()
+    add_permission(admin.groups.get(), "accounts", "change_user")
+    User.objects.filter(pk=admin.pk).update(is_staff=True)
+    client.force_login(admin)
     invitation = Invitation.objects.create(email="new.user@example.org")
     assert "Pending" in client.get(reverse("invitations")).text
 
@@ -195,6 +198,35 @@ def test_invitations_page_follows_the_whole_onboarding(client: Client):
 
     # The onboarding is finished, so the invitation disappears from the list.
     assert "new.user@example.org" not in client.get(reverse("invitations")).text
+
+    invitee.post(
+        reverse("account_login"), {"login": "invited", "password": SIGNUP_DATA["password1"]}
+    )
+    User.objects.filter(pk=user.pk).update(is_active=False)
+
+    # Someone who left must not be offered for activation again.
+    assert "new.user@example.org" not in client.get(reverse("invitations")).text
+
+
+@pytest.mark.django_db
+def test_activated_user_without_a_group_stays_on_the_invitations_page(client: Client):
+    client.force_login(create_inviter())
+    user = UserFactory.create(email="new.user@example.org", last_login=timezone.now())
+    Invitation.objects.create(email=user.email, accepted=timezone.now(), user=user)
+
+    assert "new.user@example.org" in client.get(reverse("invitations")).text
+
+
+@pytest.mark.django_db
+def test_only_who_can_activate_a_user_is_offered_to(client: Client):
+    client.force_login(create_inviter())
+    user = UserFactory.create(email="new.user@example.org", is_active=False)
+    Invitation.objects.create(email=user.email, accepted=timezone.now(), user=user)
+
+    response = client.get(reverse("invitations"))
+
+    assert "Signed up" in response.text
+    assert "Activate user" not in response.text
 
 
 @pytest.mark.django_db

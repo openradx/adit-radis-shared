@@ -103,6 +103,29 @@ Only an admin can change the email address of a user, in the Django admin. A pas
 this address, and everyone who has it gets a link for their own account. For this and for the
 invitations a project needs `ACCOUNT_FORMS` as in the settings of the example project.
 
+## Upgrading from django-registration-redux
+
+What a project has to change when it takes the first version with django-allauth:
+
+- **Dependency and `INSTALLED_APPS`**: replace `django-registration-redux` and `"registration"` with
+  `django-allauth`, `"allauth"` and `"allauth.account"`, in the same release as the migrations, which drop
+  the old tables. Add `allauth.account.middleware.AccountMiddleware` to `MIDDLEWARE`
+- **Settings**: remove `REGISTRATION_FORM`, `REGISTRATION_OPEN`, `REGISTRATION_ADMINS` and
+  `ACCOUNT_ACTIVATION_DAYS`. Copy all `ACCOUNT_*` settings and `INVITATION_VALID_DAYS` from
+  `example_project/example_project/settings/base.py`. Without `ACCOUNT_ADAPTER` everyone can sign up.
+  `AUTHENTICATION_BACKENDS` stays as it is, with `ActiveGroupModelBackend` as the only one: a second
+  backend would give users the permissions of all their groups instead of the active one
+- **Production**: copy `ALLAUTH_TRUSTED_PROXY_COUNT` from `production.py`. Otherwise all users share one
+  limit for logins, and ten wrong passwords within a minute lock out everyone. With another proxy in
+  front of Caddy, Caddy must trust it (`trusted_proxies`) and the count is 2
+- **Templates**: replace the URL names `auth_login` with `account_login`, `auth_logout` with
+  `account_logout`, and remove the link to `registration_register`, as nobody can sign up without an
+  invitation. Add a link to `invitations` to an own admin section, for users with
+  `accounts.add_invitation`
+- **Waiting registrations**: approve or delete them before the update, as their approval links stop
+  working. Afterwards an admin can only activate these users in the Django admin. The email address of
+  an inactive user counts as not verified
+
 ## Available apps
 
 ### adit_radis_shared.common

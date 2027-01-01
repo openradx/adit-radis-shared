@@ -25,6 +25,7 @@ def test_invite_sign_up_and_activate(live_server: LiveServer, page: Page, browse
     admin = UserFactory.create(password=password, is_staff=True)
     admins = GroupFactory.create(name="Admins")
     add_permission(admins, "accounts", "add_invitation")
+    add_permission(admins, "accounts", "change_user")
     add_user_to_group(admin, admins)
     login_user(page, live_server.url, admin.username, password)
 

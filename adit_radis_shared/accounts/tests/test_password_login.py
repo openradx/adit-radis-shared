@@ -6,7 +6,9 @@ from django.core import mail
 from django.test import Client
 from django.urls import reverse
 
-from adit_radis_shared.accounts.factories import AdminUserFactory, UserFactory
+from adit_radis_shared.accounts.factories import AdminUserFactory, GroupFactory, UserFactory
+from adit_radis_shared.accounts.models import User
+from adit_radis_shared.common.utils.testing_helpers import add_permission
 
 
 @pytest.mark.django_db
@@ -30,6 +32,61 @@ def test_login_with_wrong_password(client: Client):
 
     assert response.status_code == 200
     assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+def test_failed_logins_lock_out_no_other_client_behind_the_proxy(settings):
+    settings.ALLAUTH_TRUSTED_PROXY_COUNT = 1
+    user = UserFactory.create(password="my_secret_secret")
+    credentials = {"login": user.username, "password": "my_secret_secret"}
+    proxy = "172.18.0.5"
+    attacker = Client(REMOTE_ADDR=proxy, headers={"X-Forwarded-For": "10.0.0.1"})
+    other = Client(REMOTE_ADDR=proxy, headers={"X-Forwarded-For": "10.0.0.2"})
+    for number in range(10):
+        attacker.post(reverse("account_login"), {"login": f"nobody{number}", "password": "x"})
+
+    assert attacker.post(reverse("account_login"), credentials).status_code == 200
+    assert other.post(reverse("account_login"), credentials).status_code == 302
+
+
+@pytest.mark.django_db
+def test_deactivated_user_lands_on_the_inactive_page(client: Client):
+    user = UserFactory.create(password="my_secret_secret", is_active=False)
+
+    response = client.post(
+        reverse("account_login"), {"login": user.username, "password": "my_secret_secret"}
+    )
+
+    assert response.headers["Location"] == reverse("account_inactive")
+    assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.django_db
+def test_user_has_only_the_permissions_of_the_active_group():
+    active, other = GroupFactory.create(), GroupFactory.create()
+    add_permission(active, "accounts", "view_user")
+    add_permission(other, "accounts", "add_invitation")
+    user = UserFactory.create()
+    user.groups.add(active, other)
+    user.change_active_group(active)
+    user = User.objects.get(pk=user.pk)
+
+    assert user.has_perm("accounts.view_user")
+    assert not user.has_perm("accounts.add_invitation")
+    assert user.get_group_permissions() == {"accounts.view_user"}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("has_account", [False, True])
+def test_password_reset_without_an_active_account_offers_no_sign_up(client: Client, has_account):
+    if has_account:
+        UserFactory.create(email="waiting@example.org", is_active=False)
+
+    client.post(reverse("account_reset_password"), {"email": "waiting@example.org"})
+
+    body = mail.outbox[0].body
+    assert "no active account" in body and "invite you" in body
+    assert reverse("account_signup") not in body
 
 
 @pytest.mark.django_db

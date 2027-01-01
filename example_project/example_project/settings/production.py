@@ -22,6 +22,10 @@ SECURE_SSL_REDIRECT = env.bool("DJANGO_SECURE_SSL_REDIRECT", default=True)
 # can't spoof it.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# allauth limits the logins per IP address. Without this it would take the address of the
+# proxy service, and so count all users together.
+ALLAUTH_TRUSTED_PROXY_COUNT = 1
+
 email_config = env.dj_email_url("DJANGO_EMAIL_URL")
 MAILERS = {
     "default": {

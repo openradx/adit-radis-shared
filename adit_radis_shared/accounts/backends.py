@@ -1,11 +1,18 @@
-from django.contrib.auth.backends import ModelBackend
+from allauth.account.auth_backends import AuthenticationBackend
 from django.contrib.auth.models import Permission
 from django.db.models import Model
 
 from .models import User
 
 
-class ActiveGroupModelBackend(ModelBackend):
+class ActiveGroupModelBackend(AuthenticationBackend):
+    """The only authentication backend of a project.
+
+    A second one that also extends Django's ModelBackend would grant the permissions of all
+    groups of the user. allauth's backend lets a deactivated user reach the "account inactive"
+    page instead of a failed login.
+    """
+
     def get_group_permissions(self, user_obj: User, obj: Model | None = None) -> set[str]:
         """Get permissions of the current active group.
 
