@@ -47,12 +47,14 @@ login page loads its template tags.
 ### Rules of the OIDC login
 
 - **Existing accounts** are joined by their email address (`email_authentication`) and keep their
-  password. This needs an `email_verified` of `true` from the provider; for the users of an LDAP
-  directory turn on "Trust Email" in Keycloak. It also needs exactly one account with the address, whose address is confirmed or was entered by an admin, and that
-  is not yet linked to another user of the provider. Otherwise the login page tells the user that
-  the account could not be linked. An admin then corrects the users, the email addresses or the
-  social accounts in the Django admin. Turn `email_authentication` off for a provider that lets
-  its users enter any address.
+  password. The provider must send `email_verified` as `true`; for the users of an LDAP directory
+  turn on "Trust Email" in Keycloak. Exactly one account may have the address, it must not be
+  linked to another user of the provider yet, and its address must be verified. One that an admin
+  entered counts as verified until the user asks for a password reset or opens the page
+  `/accounts/email/`, where it can be confirmed. Otherwise the login page tells the user that the
+  account could not be linked. An admin can then correct the users, the email addresses (also
+  mark them as verified) or the social accounts in the Django admin. Turn `email_authentication`
+  off for a provider that lets its users enter any address.
 - **Accounts without a password**, as the first OIDC login creates them, can't get one by
   themselves, neither on a page nor with a password reset mail. So whoever is locked at the
   provider can't log in any more. This does not hold for a joined account that still has its

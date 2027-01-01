@@ -337,6 +337,24 @@ def test_address_a_user_entered_without_confirming_it_joins_no_account(client: C
 
 @responses.activate
 @pytest.mark.django_db
+def test_user_cannot_pass_off_an_entered_address_as_one_from_an_admin(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider()
+    user = UserFactory.create(email="own@example.org")
+    client.force_login(user)
+    email_page = reverse("account_email")
+    client.post(email_page, {"action_add": "", "email": USERINFO["email"]})
+    # allauth then moves the account to the remaining address.
+    client.post(email_page, {"action_remove": "", "email": "own@example.org"})
+    user.refresh_from_db()
+    assert user.email == USERINFO["email"]
+    client.logout()
+
+    assert_login_refused(client, login_via_oidc(client))
+
+
+@responses.activate
+@pytest.mark.django_db
 def test_former_address_joins_no_account(client: Client, settings):
     settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
     mock_identity_provider()
