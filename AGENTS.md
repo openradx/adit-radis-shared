@@ -57,6 +57,7 @@ uv run cli generate-auth-token       # Generate API authentication token
     `dialog`, `help-button`, `job-actions`, `task-actions`, `job-table`, `form-field`, `form-fields`,
     `form-control`, `form-errors`, `filter-form`
   - `MaintenanceMiddleware` for site-wide maintenance mode with staff bypass
+  - `SessionTimeoutMiddleware` that logs out inactive users
   - Template tags, mail utilities, async helpers, HTMX triggers
 - **cli/**: Typer-based CLI commands for development, testing, and deployment
 
@@ -119,6 +120,7 @@ Key variables in `.env` (see `example.env`):
 - `TOKEN_AUTHENTICATION_SALT`: Salt for hashing API tokens (changing it invalidates all existing tokens)
 - `DJANGO_ALLOWED_HOSTS`: Comma-separated allowed hosts
 - `DJANGO_CSRF_TRUSTED_ORIGINS`: Trusted origins for CSRF
+- `SESSION_TIMEOUT_MINUTES`: Minutes without a request after which users are logged out (default `60`)
 - `SUPERUSER_USERNAME`, `SUPERUSER_EMAIL`, `SUPERUSER_PASSWORD`, `SUPERUSER_AUTH_TOKEN`: Superuser created by `create_superuser`
 - `DJANGO_SERVER_EMAIL`, `DJANGO_EMAIL_URL`, `DJANGO_ADMIN_EMAIL`, `SUPPORT_EMAIL`: Sender, SMTP URL (production only; dev logs mails to the console), error recipient, support contact
 

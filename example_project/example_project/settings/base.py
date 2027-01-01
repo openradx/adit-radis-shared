@@ -49,6 +49,11 @@ _stack_name = env.str("STACK_NAME", default="")
 SESSION_COOKIE_NAME = f"sessionid_{_stack_name}" if _stack_name else "sessionid"
 CSRF_COOKIE_NAME = f"csrftoken_{_stack_name}" if _stack_name else "csrftoken"
 
+# Users often share a computer, so they are logged out when they were inactive (see
+# SessionTimeoutMiddleware) or closed the browser.
+SESSION_COOKIE_AGE = env.int("SESSION_TIMEOUT_MINUTES", default=60) * 60
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
 INSTALLED_APPS = [
     "daphne",
     "adit_radis_shared.common.apps.CommonConfig",  # before "allauth" to override its templates
@@ -90,6 +95,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.contrib.sites.middleware.CurrentSiteMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
+    "adit_radis_shared.common.middlewares.SessionTimeoutMiddleware",
     "adit_radis_shared.accounts.middlewares.ActiveGroupMiddleware",
     "adit_radis_shared.common.middlewares.MaintenanceMiddleware",
 ]
@@ -224,7 +230,7 @@ ACCOUNT_ADAPTER = "adit_radis_shared.accounts.adapters.AccountAdapter"
 ACCOUNT_LOGIN_METHODS = {"username"}
 ACCOUNT_SIGNUP_FIELDS = ["username*", "email*", "password1*", "password2*"]
 ACCOUNT_EMAIL_VERIFICATION = "none"
-ACCOUNT_SESSION_REMEMBER = True
+ACCOUNT_SESSION_REMEMBER = False
 ACCOUNT_FORMS = {
     "signup": "adit_radis_shared.accounts.forms.InvitationSignupForm",
     "reset_password": "adit_radis_shared.accounts.forms.PasswordResetForm",

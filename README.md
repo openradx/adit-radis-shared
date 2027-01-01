@@ -66,6 +66,18 @@ login page loads its template tags.
   the next one clicks the restart icon beside the name. This prevents mix-ups, but is no barrier
   for someone who manipulates the address of the login.
 
+## Session timeout
+
+Users are logged out after `SESSION_TIMEOUT_MINUTES` (default 60) without a request, and when they
+close the browser, however they logged in. API tokens are not affected. What is still open in the
+browser stays visible until the next click, and a browser that restores its last session may also
+restore the login, as long as the time is not up. Messages over a WebSocket don't count as activity.
+
+A project needs the following settings of the example project: `SESSION_COOKIE_AGE`,
+`SESSION_EXPIRE_AT_BROWSER_CLOSE`, `ACCOUNT_SESSION_REMEMBER` and, after `HtmxMiddleware`, the
+`SessionTimeoutMiddleware`. Sessions must be stored in the database, as they are by default. Don't
+use `SESSION_SAVE_EVERY_REQUEST` instead: parallel requests would overwrite each other's session data.
+
 ## Invitations
 
 New users with a username and password can only sign up with an invitation. Users with the
