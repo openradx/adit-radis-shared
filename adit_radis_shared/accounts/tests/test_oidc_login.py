@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 import responses
 from allauth.account.models import EmailAddress
+from allauth.account.utils import user_pk_to_url_str
 from allauth.socialaccount.models import SocialAccount
 from django.core import mail
 from django.db import DatabaseError
@@ -443,8 +444,9 @@ def test_password_reset_does_not_keep_an_account_from_being_joined(
     settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
     mock_identity_provider()
     user = UserFactory.create(email="Idp-User@example.org")
-    # Anyone can ask for it.
+    # Anyone can ask for it, or make up a link.
     visitor = Client()
+    visitor.get(reverse("account_reset_password_from_key", args=[user_pk_to_url_str(user), "1-x"]))
     visitor.post(reverse("account_reset_password"), {"email": USERINFO["email"]})
     if completed:
         link = re.search(r"http://testserver(\S+/password/reset/key/\S+)", str(mail.outbox[0].body))
@@ -547,3 +549,19 @@ def test_django_admin_uses_the_login_page_with_the_provider(client: Client, sett
 
     client.force_login(UserFactory.create())
     assert client.get(user_page, follow=True).status_code == 403
+
+
+@responses.activate
+@pytest.mark.django_db
+def test_taken_address_entered_by_the_user_points_to_an_administrator(client: Client, settings):
+    settings.SOCIALACCOUNT_PROVIDERS = SOCIALACCOUNT_PROVIDERS
+    mock_identity_provider(email=None, email_verified=None)
+    UserFactory.create(email="taken@example.org")
+    login_via_oidc(client)
+
+    response = client.post(
+        reverse("socialaccount_signup"), {"email": "taken@example.org", "username": "idp-user"}
+    )
+
+    assert "ask an administrator to link it to your Example IdP login" in response.text
+    assert not SocialAccount.objects.exists()

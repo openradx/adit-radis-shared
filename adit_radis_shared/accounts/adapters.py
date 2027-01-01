@@ -27,21 +27,6 @@ def get_users_with_email(email: str) -> list[User]:
     )
 
 
-def add_verified_email(user: User, email: str) -> None:
-    """Add the row of allauth for an address that has none, which is one from an admin.
-
-    allauth would add an unverified one. A row that exists stays as it is.
-    """
-    EmailAddress.objects.get_or_create(
-        user=user,
-        email=email.lower(),
-        defaults={
-            "verified": True,
-            "primary": EmailAddress.objects.get_primary(user) is None,
-        },
-    )
-
-
 class AccountAdapter(DefaultAccountAdapter):
     def is_open_for_signup(self, request: HttpRequest) -> bool:
         return get_invitation(request) is not None
@@ -59,6 +44,14 @@ class AccountAdapter(DefaultAccountAdapter):
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):
+    error_messages = DefaultSocialAccountAdapter.error_messages | {
+        # allauth's text asks the user to connect the accounts, which only an admin can do.
+        "email_taken": (
+            "An account with this email address already exists. Please log in with your username "
+            "and password or ask an administrator to link it to your %s login."
+        ),
+    }
+
     # The identity provider decides who may log in, so every user it sends gets
     # an account. What they may do is still up to the app groups.
     def is_open_for_signup(self, request: HttpRequest, sociallogin) -> bool:
@@ -87,7 +80,14 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
             if len(users) == 1 and self._is_owner(users[0], email, sociallogin):
                 user = users[0]
                 # allauth takes the password away from an account without a verified row.
-                add_verified_email(user, email)
+                EmailAddress.objects.get_or_create(
+                    user=user,
+                    email=email,
+                    defaults={
+                        "verified": True,
+                        "primary": EmailAddress.objects.get_primary(user) is None,
+                    },
+                )
                 return user, email
         return None
 

@@ -108,7 +108,8 @@ invitations a project needs `ACCOUNT_FORMS` as in the settings of the example pr
 
 ## Upgrading from django-registration-redux
 
-What a project has to change when it takes the first version with django-allauth:
+What a project has to change when it takes the first version with django-allauth, besides the settings
+named under "OIDC login during development" and "Session timeout":
 
 - **Dependency and `INSTALLED_APPS`**: replace `django-registration-redux` and `"registration"` with
   `django-allauth`, `"allauth"` and `"allauth.account"`, in the same release as the migrations, which drop

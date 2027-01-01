@@ -226,6 +226,10 @@ ACCOUNT_LOGIN_METHODS = {"username"}
 ACCOUNT_SIGNUP_FIELDS = ["username*", "email*", "password1*", "password2*"]
 ACCOUNT_EMAIL_VERIFICATION = "none"
 ACCOUNT_SESSION_REMEMBER = False
+# allauth's own generator adds an unverified row for the email address of a user who has none,
+# even if someone only opens a made-up link. The account could then not be joined with the OIDC
+# login any more.
+ACCOUNT_PASSWORD_RESET_TOKEN_GENERATOR = "django.contrib.auth.tokens.PasswordResetTokenGenerator"
 ACCOUNT_FORMS = {
     "signup": "adit_radis_shared.accounts.forms.InvitationSignupForm",
     "reset_password": "adit_radis_shared.accounts.forms.PasswordResetForm",

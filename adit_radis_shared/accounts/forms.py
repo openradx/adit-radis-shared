@@ -11,7 +11,6 @@ from django.http import HttpRequest
 from django.shortcuts import redirect
 from django.utils import timezone
 
-from .adapters import add_verified_email, get_users_with_email
 from .invitations import (
     forget_invitation,
     get_invitation,
@@ -120,14 +119,6 @@ class PasswordResetForm(ResetPasswordForm):
             if user.email.lower() == email.lower()
         ]
         return email
-
-    def save(self, request: HttpRequest, **kwargs) -> str:
-        # Anyone can ask for the reset of anyone. The unverified row that allauth adds for it
-        # would keep an account from being joined with the login through the provider.
-        for user in self.users:
-            if len(get_users_with_email(user.email)) == 1:
-                add_verified_email(user, user.email)
-        return super().save(request, **kwargs)
 
 
 class GroupAdminForm(forms.ModelForm):
