@@ -78,10 +78,14 @@ A project needs the following settings of the example project: `SESSION_COOKIE_A
 `SessionTimeoutMiddleware`. Sessions must be stored in the database, as they are by default. Don't
 use `SESSION_SAVE_EVERY_REQUEST` instead: parallel requests would overwrite each other's session data.
 
-An open WebSocket outlives the session, and its messages don't count as activity. A consumer must
-load the session from the database for each message, refuse the message if the session has expired,
-and otherwise move its expiry date. Logins from before the update keep their old expiry date until the
-next request, so delete all sessions once: `Session.objects.all().delete()` in the Django shell.
+An open WebSocket outlives the session, and its messages don't count as activity. So for each message
+a consumer must check the user with `channels.auth.get_user({"session": SessionStore(session_key)})`,
+as `scope["session"]` is cached, and refuse the message if the user is anonymous. Otherwise it moves
+the expiry date with an `update()` as the middleware does, not by saving the session.
+
+Logins from before the update keep their old expiry date until the next request. So delete all sessions
+once all containers run the new version: `Session.objects.all().delete()` in the Django shell. This logs
+everyone out and discards wizards in progress.
 
 ## Invitations
 
