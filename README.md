@@ -118,7 +118,7 @@ named under "OIDC login during development" and "Session timeout":
 
 - **Dependency and `INSTALLED_APPS`**: replace `django-registration-redux` and `"registration"` with
   `django-allauth`, `"allauth"` and `"allauth.account"`, in the same release as the migrations, which drop
-  the old tables. Add `allauth.account.middleware.AccountMiddleware` to `MIDDLEWARE`
+  the old tables and permissions. Add `allauth.account.middleware.AccountMiddleware` to `MIDDLEWARE`
 - **Settings**: remove `REGISTRATION_FORM`, `REGISTRATION_OPEN`, `REGISTRATION_ADMINS` and
   `ACCOUNT_ACTIVATION_DAYS`, and `DJANGO_ADMIN_FULL_NAME` from the `.env` files. Copy all
   `ACCOUNT_*` settings and `INVITATION_VALID_DAYS` from

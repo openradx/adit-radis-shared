@@ -1,4 +1,5 @@
 import pytest
+from django.contrib.admin.models import CHANGE, LogEntry
 from django.core.management.base import CommandError
 from django.db import connection
 from django_test_migrations.migrator import Migrator
@@ -120,4 +121,41 @@ def test_0014_drop_registration_tables(migrator_ext: Migrator):
     tables = connection.introspection.table_names()
     assert not [table for table in tables if table.startswith("registration_")]
     new_state.apps.get_model("accounts", "User").objects.get(pk=user.pk).delete()
+    connection.check_constraints()
+
+
+@pytest.mark.django_db
+def test_0014_deletes_the_registration_permissions(migrator_ext: Migrator):
+    migrator_ext.apply_initial_migration(("accounts", "0013_backfill_email_addresses"))
+    # On its own, as the migrator would otherwise already apply 0014 before it.
+    old_state = migrator_ext.apply_tested_migration(
+        ("admin", "0003_logentry_add_action_flag_choices")
+    )
+    ContentType = old_state.apps.get_model("contenttypes", "ContentType")
+    Permission = old_state.apps.get_model("auth", "Permission")
+    permissions = [
+        Permission.objects.create(
+            codename="add_something",
+            content_type=ContentType.objects.create(app_label=app_label, model="something"),
+        )
+        for app_label in ("registration", "other")
+    ]
+    user = old_state.apps.get_model("accounts", "User").objects.create(username="user")
+    user.user_permissions.set(permissions)
+    group = old_state.apps.get_model("auth", "Group").objects.create(name="group")
+    group.permissions.set(permissions)
+    log_entry = LogEntry.objects.create(
+        user_id=user.pk, content_type_id=permissions[0].content_type_id, action_flag=CHANGE
+    )
+
+    new_state = migrator_ext.apply_tested_migration(("accounts", "0014_drop_registration_tables"))
+
+    ContentType = new_state.apps.get_model("contenttypes", "ContentType")
+    assert not ContentType.objects.filter(app_label="registration").exists()
+    user = new_state.apps.get_model("accounts", "User").objects.get(pk=user.pk)
+    group = new_state.apps.get_model("auth", "Group").objects.get(pk=group.pk)
+    assert [permission.pk for permission in user.user_permissions.all()] == [permissions[1].pk]
+    assert [permission.pk for permission in group.permissions.all()] == [permissions[1].pk]
+    log_entry.refresh_from_db()
+    assert log_entry.content_type is None
     connection.check_constraints()
