@@ -23,7 +23,7 @@ def sign_mailed_link(invitation: Invitation) -> str:
     """What only the link in the mail contains, not the one on the invitations page.
 
     So it proves that whoever opens the link can read the mails of the invited address. It
-    covers the address, as the one of an invitation can be changed in the Django admin.
+    covers the address, so that it proves nothing for another one.
     """
     return Signer(salt="invitation-mail").signature(f"{invitation.token}:{invitation.email}")
 
