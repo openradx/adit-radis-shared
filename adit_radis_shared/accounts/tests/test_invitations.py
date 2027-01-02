@@ -424,6 +424,7 @@ def test_signup_survives_a_failing_mail_server(
     [
         ({"accepted": timezone.now()}, "account_inactive"),
         ({"expires": timezone.now()}, "account_signup"),
+        ({"email": "other@example.org"}, "account_signup"),
     ],
 )
 def test_signup_checks_the_invitation_again_when_it_saves(

@@ -9,7 +9,7 @@ from adit_radis_shared.accounts.models import User
 @pytest.mark.parametrize(
     "existing, created",
     [
-        ({"username": "Root"}, False),
+        ({"username": "Root", "email": "other@example.org"}, False),
         ({"email": "Root@Example.org"}, False),
         ({"username": "other", "email": ""}, True),
     ],
