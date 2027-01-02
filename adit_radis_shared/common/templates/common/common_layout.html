@@ -23,9 +23,7 @@
         {# We put the theme JavaScript stuff on top to avoid flickering #}
         <script src="{% static 'common/theme.js' %}"></script>
         {# Favicon #}
-        <link rel="icon"
-              type="image/png"
-              href="{% static 'favicon/favicon.png' %}" />
+        <link rel="icon" type="image/png" href="{% static 'favicon/favicon.png' %}" />
         {# CSS stuff #}
         <link rel="stylesheet" href="{% static 'vendor/bootstrap.css' %}" />
         <link rel="stylesheet" href="{% static 'common/common.css' %}" />
@@ -42,6 +40,7 @@
                 {% block heading %}
                 {% endblock heading %}
                 {% include "common/_messages_panel.html" %}
+                {% include "accounts/_no_group_alert.html" %}
                 {% block content %}
                 {% endblock content %}
             </div>
