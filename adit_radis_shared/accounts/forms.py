@@ -91,7 +91,12 @@ class InvitationSignupForm(SignupForm):
             invitation = (
                 Invitation.objects.select_for_update().filter(pk=self.invitation.pk).first()
             )
-            if invitation is None or not invitation.is_valid:
+            if (
+                invitation is None
+                or not invitation.is_valid
+                # The form already took the address from the invitation.
+                or invitation.email != self.invitation.email
+            ):
                 used = invitation is not None and invitation.accepted
                 return None, redirect("account_inactive" if used else "account_signup")
             self.invitation = invitation
