@@ -450,6 +450,50 @@ def test_signup_checks_the_invitation_again_when_it_saves(
 
 
 @pytest.mark.django_db
+def test_admin_cannot_give_an_invitation_another_address_or_reopen_it(admin_client: Client):
+    accepted = timezone.now()
+    user = UserFactory.create()
+    invitation = Invitation.objects.create(email="wrong@example.org", accepted=accepted, user=user)
+    url = reverse("admin:accounts_invitation_change", args=[invitation.pk])
+
+    response = admin_client.post(
+        url,
+        {
+            "email": "right@example.org",
+            "invited_by": user.pk,
+            "expires_0": "2030-01-02",
+            "expires_1": "12:00:00",
+            "accepted_0": "",
+            "accepted_1": "",
+            "user": "",
+        },
+    )
+
+    assert response.status_code == 302
+    invitation.refresh_from_db()
+    assert invitation.expires.year == 2030
+    assert invitation.email == "wrong@example.org"
+    assert invitation.accepted == accepted
+    assert invitation.user == user
+
+
+@pytest.mark.django_db
+def test_admin_can_add_an_invitation(admin_client: Client, admin_user: User):
+    response = admin_client.post(
+        reverse("admin:accounts_invitation_add"),
+        {
+            "email": "new.user@example.org",
+            "invited_by": admin_user.pk,
+            "expires_0": "2030-01-02",
+            "expires_1": "12:00:00",
+        },
+    )
+
+    assert response.status_code == 302
+    assert Invitation.objects.get().email == "new.user@example.org"
+
+
+@pytest.mark.django_db
 def test_signup_ignores_a_submitted_email(client: Client):
     invitation = Invitation.objects.create(email="new.user@example.org")
     client.get(accept_url(invitation))

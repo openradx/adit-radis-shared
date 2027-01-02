@@ -60,3 +60,8 @@ admin.site.register(Group, MyGroupAdmin)
 class InvitationAdmin(admin.ModelAdmin):
     list_display = ("email", "invited_by", "created", "expires", "accepted", "user")
     exclude = ("token",)
+
+    def get_readonly_fields(self, request, obj=None):
+        # The link stays the same, so whoever got it at a wrong address could still sign up,
+        # then with the corrected one. Cancel the invitation and send a new one instead.
+        return ("email", "accepted", "user") if obj else ()

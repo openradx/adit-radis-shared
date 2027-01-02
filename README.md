@@ -96,8 +96,9 @@ everyone out and discards wizards in progress.
 New users with a username and password can only sign up with an invitation. Users with the
 `accounts.add_invitation` permission open the invitations page from the admin section, where they
 enter an email address. The invitee gets a mail with a link to the sign-up page that is valid
-for `INVITATION_VALID_DAYS`. After the sign up (and also after the first OIDC login) the admins
-get a mail, as only they can put the new user into a group.
+for `INVITATION_VALID_DAYS`. To correct an address, cancel the invitation and send a new one. After the
+sign up (and also after the first OIDC login) the admins get a mail, as only they can put the new user
+into a group.
 
 The link in the mail confirms the email address. Whoever may invite can also copy a link from the
 invitations page and hand it over. It confirms nothing, as they could use it themselves: the mail to
