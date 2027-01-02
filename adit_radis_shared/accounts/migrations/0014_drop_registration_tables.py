@@ -1,6 +1,12 @@
 from django.db import migrations
 
 
+def delete_content_types(apps, schema_editor):
+    """Also deletes the permissions, which could otherwise still be given to users and groups."""
+    ContentType = apps.get_model("contenttypes", "ContentType")
+    ContentType.objects.filter(app_label="registration").delete()
+
+
 class Migration(migrations.Migration):
     """Drop what django-registration-redux leaves behind.
 
@@ -10,6 +16,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("accounts", "0013_backfill_email_addresses"),
+        ("contenttypes", "0002_remove_content_type_name"),
     ]
 
     operations = [
@@ -22,4 +29,5 @@ class Migration(migrations.Migration):
             ],
             migrations.RunSQL.noop,
         ),
+        migrations.RunPython(delete_content_types, migrations.RunPython.noop),
     ]
