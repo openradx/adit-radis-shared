@@ -77,7 +77,11 @@ def send_invitation_mail(request: HttpRequest, invitation: Invitation) -> None:
 
 
 def send_new_user_mail_to_admins(
-    request: HttpRequest, user: User, *, from_copied_link: bool = False
+    request: HttpRequest,
+    user: User,
+    *,
+    from_copied_link: bool = False,
+    unconfirmed_by_provider: bool = False,
 ) -> None:
     """Tell the admins that a user was created, as only they can put them in a group.
 
@@ -89,6 +93,7 @@ def send_new_user_mail_to_admins(
         {
             "user": user,
             "from_copied_link": from_copied_link,
+            "unconfirmed_by_provider": unconfirmed_by_provider,
             "site_name": get_current_site(request).name,
             "url": request.build_absolute_uri(
                 reverse("admin:accounts_user_change", args=[user.pk])

@@ -49,6 +49,11 @@ _stack_name = env.str("STACK_NAME", default="")
 SESSION_COOKIE_NAME = f"sessionid_{_stack_name}" if _stack_name else "sessionid"
 CSRF_COOKIE_NAME = f"csrftoken_{_stack_name}" if _stack_name else "csrftoken"
 
+# Users often share a computer, so they are logged out when they were inactive (see
+# SessionTimeoutMiddleware) or closed the browser.
+SESSION_COOKIE_AGE = env.int("SESSION_TIMEOUT_MINUTES", default=60) * 60
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
 INSTALLED_APPS = [
     "daphne",
     "adit_radis_shared.common.apps.CommonConfig",  # before "allauth" to override its templates
@@ -70,6 +75,8 @@ INSTALLED_APPS = [
     "rest_framework",
     "allauth",
     "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.openid_connect",
     "adit_radis_shared.accounts.apps.AccountsConfig",
     "adit_radis_shared.token_authentication.apps.TokenAuthenticationConfig",
     "example_project.example_app.apps.ExampleAppConfig",
@@ -88,6 +95,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.contrib.sites.middleware.CurrentSiteMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
+    "adit_radis_shared.common.middlewares.SessionTimeoutMiddleware",
     "adit_radis_shared.accounts.middlewares.ActiveGroupMiddleware",
     "adit_radis_shared.common.middlewares.MaintenanceMiddleware",
 ]
@@ -167,6 +175,49 @@ AUTHENTICATION_BACKENDS = ["adit_radis_shared.accounts.backends.ActiveGroupModel
 # Where to redirect to after login
 LOGIN_REDIRECT_URL = "home"
 
+# Settings for the OIDC login provided by django-allauth. The provider is only
+# configured when a server URL is set, so that the app also runs without an
+# identity provider being available.
+OIDC_SERVER_URL = env.str("OIDC_SERVER_URL", default="")
+OIDC_CLIENT_ID = env.str("OIDC_CLIENT_ID", default="")
+OIDC_CLIENT_SECRET = env.str("OIDC_CLIENT_SECRET", default="")
+OIDC_PROVIDER_NAME = env.str("OIDC_PROVIDER_NAME", default="Identity Provider")
+
+SOCIALACCOUNT_PROVIDERS = {}
+if OIDC_SERVER_URL:
+    SOCIALACCOUNT_PROVIDERS["openid_connect"] = {
+        "APPS": [
+            {
+                "provider_id": "oidc",
+                "name": OIDC_PROVIDER_NAME,
+                "client_id": OIDC_CLIENT_ID,
+                "secret": OIDC_CLIENT_SECRET,
+                "settings": {
+                    "server_url": OIDC_SERVER_URL,
+                    # Join an existing account with the same email address, see
+                    # accounts.adapters. Only for a provider that verifies its addresses.
+                    "email_authentication": True,
+                    # Ask for the password every time: our logout does not end the session
+                    # at the provider, which would let in the next person at the computer.
+                    "auth_params": {"prompt": "login"},
+                },
+            }
+        ]
+    }
+
+# An account joined by its email address stays joined when the address changes.
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
+
+# The identity provider is responsible for verifying the email address.
+SOCIALACCOUNT_EMAIL_VERIFICATION = "none"
+SOCIALACCOUNT_ADAPTER = "adit_radis_shared.accounts.adapters.SocialAccountAdapter"
+
+# Where a user lands right after the account was created by the first login
+# through the identity provider: a page telling them that the admins were
+# informed and that they have to wait for a group. Invited sign ups never get
+# here, they end on the "account inactive" page.
+ACCOUNT_SIGNUP_REDIRECT_URL = "first_login"
+
 # Settings for the username/password login of django-allauth. Signing up is only
 # possible with an invitation (see accounts.adapters), which already proves that
 # the user owns the email address, so allauth does not verify it again.
@@ -174,7 +225,11 @@ ACCOUNT_ADAPTER = "adit_radis_shared.accounts.adapters.AccountAdapter"
 ACCOUNT_LOGIN_METHODS = {"username"}
 ACCOUNT_SIGNUP_FIELDS = ["username*", "email*", "password1*", "password2*"]
 ACCOUNT_EMAIL_VERIFICATION = "none"
-ACCOUNT_SESSION_REMEMBER = True
+ACCOUNT_SESSION_REMEMBER = False
+# allauth's own generator adds an unverified row for the email address of a user who has none,
+# even if someone only opens a made-up link. The account could then not be joined with the OIDC
+# login any more.
+ACCOUNT_PASSWORD_RESET_TOKEN_GENERATOR = "django.contrib.auth.tokens.PasswordResetTokenGenerator"
 ACCOUNT_FORMS = {
     "signup": "adit_radis_shared.accounts.forms.InvitationSignupForm",
     "reset_password": "adit_radis_shared.accounts.forms.PasswordResetForm",

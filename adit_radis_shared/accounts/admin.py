@@ -1,3 +1,4 @@
+from allauth.account.decorators import secure_admin_login
 from allauth.account.models import EmailAddress
 from django.contrib import admin
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
@@ -42,6 +43,9 @@ class MyUserAdmin(UserAdmin):
 
 
 admin.site.register(User, MyUserAdmin)
+
+# The login page of the Django admin only takes a password, which not every admin has.
+admin.site.login = secure_admin_login(admin.site.login)  # type: ignore
 
 
 class MyGroupAdmin(GroupAdmin):

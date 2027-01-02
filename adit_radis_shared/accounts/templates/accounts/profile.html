@@ -33,7 +33,9 @@
     <div class="mt-4">
         <h5>Actions</h5>
         <div class="d-flex gap-2">
-            <a class="btn btn-secondary" href="{% url 'account_change_password' %}">Change Password</a>
+            {% if request.user.has_usable_password %}
+                <a class="btn btn-secondary" href="{% url 'account_change_password' %}">Change Password</a>
+            {% endif %}
             <a class="btn btn-secondary" href="{% url 'token_dashboard' %}">Manage API Tokens</a>
             <c-action-button url="{% url 'account_logout' %}">Logout</c-action-button>
         </div>

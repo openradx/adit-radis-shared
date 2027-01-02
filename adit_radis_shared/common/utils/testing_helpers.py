@@ -153,7 +153,8 @@ def login_user(page: Page, server_url: str, username: str, password: str):
     page.goto(server_url + "/accounts/login")
     page.get_by_label("Username").fill(username)
     page.get_by_label("Password").fill(password)
-    page.get_by_role("button", name="Log In").click()
+    # Exact, as the login page may also offer a "Log in with ..." button for an identity provider.
+    page.get_by_role("button", name="Log In", exact=True).click()
 
 
 def create_and_login_example_user(page: Page, server_url: str):

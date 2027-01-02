@@ -101,6 +101,26 @@ def test_normal_endpoint_is_blocked_in_maintenance_mode(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("url_name", ["openid_connect_login", "openid_connect_callback"])
+def test_provider_login_passes_through_in_maintenance_mode(url_name: str):
+    """The login through an identity provider stays open, as the password login does.
+
+    Staff are let in only once they are logged in, and an account that exists only
+    through the provider has no password for the login page.
+    """
+    _enable_maintenance()
+
+    middleware = MaintenanceMiddleware(_sentinel_response)
+    path = reverse(url_name, kwargs={"provider_id": "oidc"})
+    request = _make_request(path, AnonymousUser())
+
+    response = middleware(request)
+
+    assert response.status_code == 200
+    assert response.content == b"OK"
+
+
+@pytest.mark.django_db
 def test_staff_bypass_still_works_in_maintenance_mode(
     monkeypatch: pytest.MonkeyPatch,
 ):
